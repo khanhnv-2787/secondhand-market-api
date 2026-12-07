@@ -6,8 +6,9 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { User } from './user.entity';
-import { Post } from './post.entity';
+import { User } from '../users/user.entity';
+import { Post } from '../posts/post.entity';
+import { OrderStatus } from './order-status.enum';
 
 @Entity('orders')
 export class Order {
@@ -28,9 +29,14 @@ export class Order {
   @JoinColumn({ name: 'post_id' })
   post: Post;
 
-  @Column({ length: 20, default: 'pending' })
-  status: string;
+  @Column({
+    type: 'enum',
+    enum: OrderStatus,
+    enumName: 'order_status',
+    default: OrderStatus.Pending,
+  })
+  status: OrderStatus;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

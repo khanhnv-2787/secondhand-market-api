@@ -5,9 +5,9 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Post } from './post.entity';
-import { Order } from './order.entity';
-import { Review } from './review.entity';
+import { Post } from '../posts/post.entity';
+import { Order } from '../orders/order.entity';
+import { Review } from '../reviews/review.entity';
 
 @Entity('users')
 export class User {
@@ -23,7 +23,7 @@ export class User {
   @Column({ name: 'display_name', length: 100 })
   displayName: string;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
   @OneToMany(() => Post, (post) => post.seller)

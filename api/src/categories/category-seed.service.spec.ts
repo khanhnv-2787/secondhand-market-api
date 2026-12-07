@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { Category } from '../entities/category.entity';
+import { Category } from './category.entity';
 import {
   DEFAULT_CATEGORY_NAMES,
   CategorySeedService,
@@ -25,10 +25,10 @@ describe('CategorySeedService', () => {
 
   it('seeds the four default categories', () => {
     expect(DEFAULT_CATEGORY_NAMES).toEqual([
-      'Xe co',
-      'Do dien tu',
-      'Noi that',
-      'Sach',
+      'Xe cộ',
+      'Đồ điện tử',
+      'Nội thất',
+      'Sách',
     ]);
   });
 

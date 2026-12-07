@@ -6,13 +6,13 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Category } from '../entities/category.entity';
+import { Category } from './category.entity';
 
 export const DEFAULT_CATEGORY_NAMES = [
-  'Xe co',
-  'Do dien tu',
-  'Noi that',
-  'Sach',
+  'Xe cộ',
+  'Đồ điện tử',
+  'Nội thất',
+  'Sách',
 ];
 
 @Injectable()

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Category } from '../entities/category.entity';
+import { Category } from './category.entity';
 import { CategoriesModule } from './categories.module';
 import {
   DEFAULT_CATEGORY_NAMES,

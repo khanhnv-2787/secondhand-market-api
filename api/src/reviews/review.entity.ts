@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -7,10 +8,11 @@ import {
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { User } from './user.entity';
-import { Order } from './order.entity';
+import { User } from '../users/user.entity';
+import { Order } from '../orders/order.entity';
 
 @Entity('reviews')
+@Check('CHK_reviews_rating_range', '"rating" BETWEEN 1 AND 5')
 export class Review {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -35,6 +37,6 @@ export class Review {
   @Column({ type: 'text', nullable: true })
   comment: string | null;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

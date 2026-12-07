@@ -7,9 +7,10 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { User } from './user.entity';
-import { Category } from './category.entity';
-import { Order } from './order.entity';
+import { User } from '../users/user.entity';
+import { Category } from '../categories/category.entity';
+import { Order } from '../orders/order.entity';
+import { PostStatus } from './post-status.enum';
 
 @Entity('posts')
 export class Post {
@@ -25,8 +26,8 @@ export class Post {
   @Column({ type: 'numeric', precision: 12, scale: 0 })
   price: string;
 
-  @Column({ length: 20 })
-  status: string;
+  @Column({ type: 'enum', enum: PostStatus, enumName: 'post_status' })
+  status: PostStatus;
 
   @Column({ name: 'seller_id', type: 'uuid' })
   sellerId: string;
@@ -45,6 +46,6 @@ export class Post {
   @OneToMany(() => Order, (order) => order.post)
   orders: Order[];
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }
