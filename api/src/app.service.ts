@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CURRENCY, PRICE_LIMIT } from './pricing-config.providers';
-
-export type PricingConfig = { currency: string; maxPrice: number };
+import { PricingConfigDto } from './pricing-config.dto';
 
 @Injectable()
 export class AppService {
@@ -14,7 +13,7 @@ export class AppService {
     return 'Hello World!';
   }
 
-  getPricingConfig(): PricingConfig {
+  getPricingConfig(): PricingConfigDto {
     return { currency: this.currency, maxPrice: this.priceLimit };
   }
 }
