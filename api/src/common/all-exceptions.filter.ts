@@ -7,8 +7,9 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { buildErrorResponseBody } from './build-error-response-body';
 
-const GENERIC_MESSAGE = 'Loi khong xac dinh';
+export const GENERIC_MESSAGE = 'Lỗi không xác định';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -47,16 +48,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.error(logLine, (exception as Error)?.stack);
       message = GENERIC_MESSAGE;
+      details = undefined;
     } else {
       this.logger.warn(logLine);
     }
 
-    res.status(status).json({
-      code,
-      message,
-      ...(details !== undefined && { details }),
-      path: req.url,
-      timestamp: new Date().toISOString(),
-    });
+    res
+      .status(status)
+      .json(buildErrorResponseBody(req, code, message, details));
   }
 }

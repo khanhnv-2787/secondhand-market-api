@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseFilters } from '@nestjs/common';
 import {
   ApiOperation,
   ApiServiceUnavailableResponse,
@@ -10,11 +10,16 @@ import {
   HealthCheckService,
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
+import {
+  HEALTH_DOWN_MESSAGE,
+  HealthCheckExceptionFilter,
+} from './health-check-exception.filter';
 
 const DB_PING_TIMEOUT_MS = 2000;
 
 @ApiTags('health')
-@Controller({ path: 'health', version: '1' })
+@UseFilters(HealthCheckExceptionFilter)
+@Controller('health')
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
@@ -23,11 +28,11 @@ export class HealthController {
 
   @Get()
   @ApiServiceUnavailableResponse({
-    description: 'Mot chi bao hong; ket qua kiem tra nam trong details',
+    description: 'Loi he thong',
     type: ErrorResponseDto,
     example: errorExample(
       'SERVICE_UNAVAILABLE',
-      'Loi khong xac dinh',
+      HEALTH_DOWN_MESSAGE,
       '/v1/health',
       {
         status: 'error',

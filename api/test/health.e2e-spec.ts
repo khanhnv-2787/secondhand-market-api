@@ -43,6 +43,7 @@ describe('Health check (e2e)', () => {
 
     expect(res.body).toMatchObject({
       code: 'SERVICE_UNAVAILABLE',
+      message: 'Hệ thống chưa sẵn sàng',
       details: {
         status: 'error',
         error: { database: { status: 'down' } },

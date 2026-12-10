@@ -74,7 +74,7 @@ describe('AppController (e2e)', () => {
 
     expect(json('/v1/pricing-config', '500').example).toMatchObject({
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'Loi khong xac dinh',
+      message: 'Lỗi không xác định',
     });
     expect(json('/v1/health', '503').example).toMatchObject({
       code: 'SERVICE_UNAVAILABLE',

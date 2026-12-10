@@ -9,14 +9,15 @@ import {
 import { AppService } from './app.service';
 import { PricingConfigDto } from './pricing-config.dto';
 import { ErrorResponseDto, errorExample } from './common/error-response.dto';
+import { GENERIC_MESSAGE } from './common/all-exceptions.filter';
 
 @ApiTags('app')
 @ApiInternalServerErrorResponse({
   description: 'Loi he thong',
   type: ErrorResponseDto,
-  example: errorExample('INTERNAL_SERVER_ERROR', 'Loi khong xac dinh', '/v1'),
+  example: errorExample('INTERNAL_SERVER_ERROR', GENERIC_MESSAGE, '/v1'),
 })
-@Controller({ version: '1' })
+@Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
