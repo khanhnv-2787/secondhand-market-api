@@ -8,6 +8,7 @@ import {
 import { Post } from '../posts/post.entity';
 import { Order } from '../orders/order.entity';
 import { Review } from '../reviews/review.entity';
+import { UserRole } from './user-role.enum';
 
 @Entity('users')
 export class User {
@@ -22,6 +23,14 @@ export class User {
 
   @Column({ name: 'display_name', length: 100 })
   displayName: string;
+
+  @Column({
+    type: 'enum',
+    enum: UserRole,
+    enumName: 'user_role',
+    default: UserRole.Member,
+  })
+  role: UserRole;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
