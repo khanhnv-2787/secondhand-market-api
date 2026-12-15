@@ -14,6 +14,7 @@ import { RefreshTokensService } from './refresh-tokens.service';
 
 export const BCRYPT_COST = 10;
 const PG_UNIQUE_VIOLATION = '23505';
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('dummy-password', BCRYPT_COST);
 
 @Injectable()
 export class AuthService {
@@ -42,8 +43,11 @@ export class AuthService {
 
   async login({ email, password }: LoginDto): Promise<AuthTokensResponseDto> {
     const user = await this.users.findByEmail(email);
-    const ok = user && (await bcrypt.compare(password, user.passwordHash));
-    if (!ok) {
+    const ok = await bcrypt.compare(
+      password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
+    if (!user || !ok) {
       throw new AppError(
         'INVALID_CREDENTIALS',
         'Email hoặc mật khẩu sai',

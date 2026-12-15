@@ -101,6 +101,30 @@ describe('Auth (e2e)', () => {
       expect(res.body.code).toBe('EMAIL_TAKEN');
     });
 
+    it('đăng ký song song cùng email: một 201, một 409', async () => {
+      const [a, b] = await Promise.all([registerDefault(), registerDefault()]);
+
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
+      expect([a.body.code, b.body.code]).toContain('EMAIL_TAKEN');
+    });
+
+    it('mật khẩu có dấu đúng 72 byte: 201', async () => {
+      await register({
+        email,
+        password: 'ă'.repeat(36),
+        displayName: 'Khanh',
+      }).expect(201);
+    });
+
+    it('mật khẩu có dấu 40 ký tự nhưng 80 byte: 400', async () => {
+      const res = await register({
+        email,
+        password: 'ă'.repeat(40),
+        displayName: 'Khanh',
+      }).expect(400);
+      expect(res.body.code).toBe('BAD_REQUEST');
+    });
+
     it.each([
       [
         'email sai',
@@ -141,6 +165,14 @@ describe('Auth (e2e)', () => {
       });
       expect(payload.exp - payload.iat).toBe(15 * 60);
       expect(payload).not.toHaveProperty('passwordHash');
+    });
+
+    it('mật khẩu 72 byte thêm ký tự phía sau: không đăng nhập được', async () => {
+      const password = 'a'.repeat(72);
+      await register({ email, password, displayName: 'Khanh' }).expect(201);
+
+      const res = await login({ email, password: `${password}x` });
+      expect(res.status).not.toBe(200);
     });
 
     it('sai email hoặc mật khẩu: cùng lỗi', async () => {
