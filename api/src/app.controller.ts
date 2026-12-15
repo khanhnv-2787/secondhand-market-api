@@ -10,8 +10,10 @@ import { AppService } from './app.service';
 import { PricingConfigDto } from './pricing-config.dto';
 import { ErrorResponseDto, errorExample } from './common/error-response.dto';
 import { GENERIC_MESSAGE } from './common/all-exceptions.filter';
+import { Public } from './auth/public.decorator';
 
 @ApiTags('app')
+@Public()
 @ApiInternalServerErrorResponse({
   description: 'Loi he thong',
   type: ErrorResponseDto,

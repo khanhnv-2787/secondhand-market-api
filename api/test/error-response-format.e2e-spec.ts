@@ -11,7 +11,9 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { AppError } from './../src/common/app-error';
+import { Public } from './../src/auth/public.decorator';
 
+@Public()
 @Controller('test-errors')
 class ErrorThrowingController {
   @Get('app-error')
