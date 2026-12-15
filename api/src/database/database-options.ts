@@ -4,8 +4,16 @@ import { Category } from '../categories/category.entity';
 import { Post } from '../posts/post.entity';
 import { Order } from '../orders/order.entity';
 import { Review } from '../reviews/review.entity';
+import { RefreshToken } from '../auth/refresh-token.entity';
 
-export const DATABASE_ENTITIES = [User, Category, Post, Order, Review];
+export const DATABASE_ENTITIES = [
+  User,
+  Category,
+  Post,
+  Order,
+  Review,
+  RefreshToken,
+];
 
 type EnvReader = (key: string) => string | undefined;
 
