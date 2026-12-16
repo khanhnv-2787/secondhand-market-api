@@ -1,0 +1,159 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
+import { AppModule } from './../src/app.module';
+import { configureApp } from './../src/configure-app';
+import { Category } from './../src/categories/category.entity';
+import { Post } from './../src/posts/post.entity';
+
+const PASSWORD = 'matkhau123';
+const EMAIL_PREFIX = 'posts-e2e-';
+
+describe('Posts (e2e)', () => {
+  let app: INestApplication<App>;
+  let dataSource: DataSource;
+  let token: string;
+  let userId: string;
+  let categoryId: string;
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app, { swagger: false });
+    await app.init();
+    dataSource = app.get(DataSource);
+
+    const email = `${EMAIL_PREFIX}${Date.now()}@example.com`;
+    userId = (
+      await http()
+        .post('/v1/auth/register')
+        .send({ email, password: PASSWORD, displayName: 'Seller' })
+        .expect(201)
+    ).body.id;
+    token = (
+      await http()
+        .post('/v1/auth/login')
+        .send({ email, password: PASSWORD })
+        .expect(200)
+    ).body.accessToken;
+    categoryId = (await dataSource.getRepository(Category).findOneByOrFail({}))
+      .id;
+  });
+
+  afterAll(async () => {
+    const pattern = `${EMAIL_PREFIX}%`;
+    await dataSource.query(
+      'DELETE FROM posts WHERE seller_id IN (SELECT id FROM users WHERE email LIKE $1)',
+      [pattern],
+    );
+    await dataSource.query('DELETE FROM users WHERE email LIKE $1', [pattern]);
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+  const createPost = (body: Record<string, unknown>, auth = token) =>
+    http().post('/v1/posts').set('Authorization', `Bearer ${auth}`).send(body);
+  const validBody = () => ({
+    title: 'Xe dap cu',
+    description: 'Con tot',
+    price: 1500000,
+    categoryId,
+  });
+
+  describe('POST /v1/posts', () => {
+    it('tạo tin: 201, sellerId lấy từ token', async () => {
+      const res = await createPost(validBody()).expect(201);
+
+      expect(res.body).toMatchObject({
+        title: 'Xe dap cu',
+        description: 'Con tot',
+        price: 1500000,
+        status: 'available',
+        sellerId: userId,
+        categoryId,
+      });
+      expect(res.body.id).toEqual(expect.any(String));
+
+      const saved = await dataSource
+        .getRepository(Post)
+        .findOneByOrFail({ id: res.body.id });
+      expect(saved.sellerId).toBe(userId);
+    });
+
+    it('sellerId trong body bị bỏ qua', async () => {
+      const res = await createPost({
+        ...validBody(),
+        sellerId: '00000000-0000-4000-8000-000000000000',
+      }).expect(201);
+
+      expect(res.body.sellerId).toBe(userId);
+    });
+
+    it('không có token: 401', async () => {
+      await http().post('/v1/posts').send(validBody()).expect(401);
+    });
+
+    it.each([
+      ['thiếu title', { title: undefined }],
+      ['giá âm', { price: -1 }],
+      ['giá không phải số nguyên', { price: 10.5 }],
+      ['categoryId không phải uuid', { categoryId: 'abc' }],
+    ])('%s: 400', async (_label, patch) => {
+      const res = await createPost({ ...validBody(), ...patch }).expect(400);
+      expect(res.body.code).toBe('BAD_REQUEST');
+    });
+
+    it('danh mục không tồn tại: 400 CATEGORY_NOT_FOUND', async () => {
+      const res = await createPost({
+        ...validBody(),
+        categoryId: '00000000-0000-4000-8000-000000000000',
+      }).expect(400);
+      expect(res.body.code).toBe('CATEGORY_NOT_FOUND');
+    });
+  });
+
+  describe('GET /v1/posts', () => {
+    it('không cần token, tin mới nhất đứng đầu', async () => {
+      const older = (await createPost(validBody()).expect(201)).body;
+      const newer = (await createPost(validBody()).expect(201)).body;
+
+      const res = await http().get('/v1/posts').expect(200);
+      const ids: string[] = res.body.map((p: { id: string }) => p.id);
+
+      expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
+      const times = res.body.map((p: { createdAt: string }) =>
+        Date.parse(p.createdAt),
+      );
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+    });
+  });
+
+  describe('GET /v1/posts/:id', () => {
+    it('có tin: 200', async () => {
+      const created = (await createPost(validBody()).expect(201)).body;
+
+      const res = await http().get(`/v1/posts/${created.id}`).expect(200);
+      expect(res.body).toMatchObject({ id: created.id, sellerId: userId });
+    });
+
+    it('không có tin: 404 POST_NOT_FOUND', async () => {
+      const res = await http()
+        .get('/v1/posts/00000000-0000-4000-8000-000000000000')
+        .expect(404);
+      expect(res.body.code).toBe('POST_NOT_FOUND');
+    });
+
+    it('id không phải uuid: 400', async () => {
+      await http().get('/v1/posts/abc').expect(400);
+    });
+  });
+});
