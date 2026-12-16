@@ -89,13 +89,27 @@ describe('Posts (e2e)', () => {
       expect(saved.sellerId).toBe(userId);
     });
 
-    it('sellerId trong body bị bỏ qua', async () => {
+    it('gửi kèm sellerId: 400', async () => {
       const res = await createPost({
         ...validBody(),
         sellerId: '00000000-0000-4000-8000-000000000000',
-      }).expect(201);
+      }).expect(400);
 
-      expect(res.body.sellerId).toBe(userId);
+      expect(res.body.message).toBe('property sellerId should not exist');
+    });
+
+    it('giá 0: 400, details giữ mảng gốc', async () => {
+      const res = await createPost({ ...validBody(), price: 0 }).expect(400);
+
+      expect(res.body).toMatchObject({
+        code: 'BAD_REQUEST',
+        message: 'price must not be less than 1',
+        details: {
+          message: ['price must not be less than 1'],
+          error: 'Bad Request',
+          statusCode: 400,
+        },
+      });
     });
 
     it('không có token: 401', async () => {
@@ -153,7 +167,11 @@ describe('Posts (e2e)', () => {
     });
 
     it('id không phải uuid: 400', async () => {
-      await http().get('/v1/posts/abc').expect(400);
+      const res = await http().get('/v1/posts/khong-phai-uuid').expect(400);
+      expect(res.body).toMatchObject({
+        code: 'BAD_REQUEST',
+        message: 'Validation failed (uuid is expected)',
+      });
     });
   });
 });

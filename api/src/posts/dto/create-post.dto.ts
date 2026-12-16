@@ -26,12 +26,15 @@ export class CreatePostDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ example: 1500000, description: 'Gia (VND)' })
+  @ApiProperty({ example: 120000, minimum: 1, description: 'Gia (VND)' })
   @IsInt()
-  @Min(0)
+  @Min(1)
   price!: number;
 
-  @ApiProperty({ example: '7f1c0b9e-2a4d-4c1e-9b3a-1d2e3f4a5b6c' })
+  @ApiProperty({
+    format: 'uuid',
+    example: '7f1c0b9e-2a4d-4c1e-9b3a-1d2e3f4a5b6c',
+  })
   @IsUUID()
   categoryId!: string;
 }

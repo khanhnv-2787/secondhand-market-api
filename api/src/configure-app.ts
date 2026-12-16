@@ -14,7 +14,13 @@ export function configureApp(
   app.use(helmet());
   app.enableCors({ origin: options.corsOrigins ?? [], credentials: true });
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: '1',
