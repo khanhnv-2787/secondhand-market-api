@@ -62,7 +62,7 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ title: 'Ban ghe', price: 200000, categoryId })
       .expect(201);
-    postId = res.body.id;
+    postId = res.body.data.id;
   });
 
   afterAll(async () => {
@@ -96,7 +96,7 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
         ownerToken,
       ).expect(200);
 
-      expect(res.body).toMatchObject({
+      expect(res.body.data).toMatchObject({
         id: postId,
         title: 'Ban ghe go',
         price: 250000,

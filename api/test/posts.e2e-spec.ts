@@ -73,7 +73,7 @@ describe('Posts (e2e)', () => {
     it('tạo tin: 201, sellerId lấy từ token', async () => {
       const res = await createPost(validBody()).expect(201);
 
-      expect(res.body).toMatchObject({
+      expect(res.body.data).toMatchObject({
         title: 'Xe dap cu',
         description: 'Con tot',
         price: 1500000,
@@ -81,11 +81,11 @@ describe('Posts (e2e)', () => {
         sellerId: userId,
         categoryId,
       });
-      expect(res.body.id).toEqual(expect.any(String));
+      expect(res.body.data.id).toEqual(expect.any(String));
 
       const saved = await dataSource
         .getRepository(Post)
-        .findOneByOrFail({ id: res.body.id });
+        .findOneByOrFail({ id: res.body.data.id });
       expect(saved.sellerId).toBe(userId);
     });
 
@@ -137,14 +137,14 @@ describe('Posts (e2e)', () => {
 
   describe('GET /v1/posts', () => {
     it('không cần token, tin mới nhất đứng đầu', async () => {
-      const older = (await createPost(validBody()).expect(201)).body;
-      const newer = (await createPost(validBody()).expect(201)).body;
+      const older = (await createPost(validBody()).expect(201)).body.data;
+      const newer = (await createPost(validBody()).expect(201)).body.data;
 
       const res = await http().get('/v1/posts').expect(200);
-      const ids: string[] = res.body.map((p: { id: string }) => p.id);
+      const ids: string[] = res.body.data.map((p: { id: string }) => p.id);
 
       expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
-      const times = res.body.map((p: { createdAt: string }) =>
+      const times = res.body.data.map((p: { createdAt: string }) =>
         Date.parse(p.createdAt),
       );
       expect(times).toEqual([...times].sort((a, b) => b - a));
@@ -153,10 +153,10 @@ describe('Posts (e2e)', () => {
 
   describe('GET /v1/posts/:id', () => {
     it('có tin: 200', async () => {
-      const created = (await createPost(validBody()).expect(201)).body;
+      const created = (await createPost(validBody()).expect(201)).body.data;
 
       const res = await http().get(`/v1/posts/${created.id}`).expect(200);
-      expect(res.body).toMatchObject({ id: created.id, sellerId: userId });
+      expect(res.body.data).toMatchObject({ id: created.id, sellerId: userId });
     });
 
     it('không có tin: 404 POST_NOT_FOUND', async () => {
@@ -164,6 +164,7 @@ describe('Posts (e2e)', () => {
         .get('/v1/posts/00000000-0000-4000-8000-000000000000')
         .expect(404);
       expect(res.body.code).toBe('POST_NOT_FOUND');
+      expect(res.body).not.toHaveProperty('data');
     });
 
     it('id không phải uuid: 400', async () => {

@@ -32,8 +32,11 @@ describe('Categories (e2e)', () => {
     const expected: { id: string; name: string }[] = await app
       .get(DataSource)
       .query('SELECT id, name FROM categories ORDER BY name ASC');
-    expect(res.body).toEqual(expected);
-    expect(res.body.map((c: { name: string }) => c.name)).toEqual(
+    expect(res.body.data).toEqual(expected);
+    expect(new Date(res.body.meta.requestedAt).toISOString()).toBe(
+      res.body.meta.requestedAt,
+    );
+    expect(res.body.data.map((c: { name: string }) => c.name)).toEqual(
       expect.arrayContaining(DEFAULT_CATEGORY_NAMES),
     );
   });

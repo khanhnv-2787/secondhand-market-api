@@ -9,21 +9,22 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
-  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { Public } from '../auth/public.decorator';
+import { ApiEnvelopeResponse } from '../common/api-envelope-response.decorator';
+import { TransformInterceptor } from '../common/transform.interceptor';
 import { ErrorResponseDto, errorExample } from '../common/error-response.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostResponseDto } from './dto/post-response.dto';
@@ -32,6 +33,7 @@ import { PostsService } from './posts.service';
 import { ErrorCode } from '../common/error-codes';
 
 @ApiTags('posts')
+@UseInterceptors(TransformInterceptor)
 @Controller('posts')
 export class PostsController {
   constructor(private readonly postsService: PostsService) {}
@@ -39,7 +41,7 @@ export class PostsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Danh sach tin dang' })
-  @ApiOkResponse({ type: PostResponseDto, isArray: true })
+  @ApiEnvelopeResponse(PostResponseDto, { isArray: true })
   async findAll(): Promise<PostResponseDto[]> {
     const posts = await this.postsService.findAll();
     return posts.map((post) => PostResponseDto.fromEntity(post));
@@ -48,7 +50,7 @@ export class PostsController {
   @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Chi tiet tin dang' })
-  @ApiOkResponse({ type: PostResponseDto })
+  @ApiEnvelopeResponse(PostResponseDto)
   @ApiNotFoundResponse({
     type: ErrorResponseDto,
     example: errorExample(
@@ -66,7 +68,7 @@ export class PostsController {
   @Post()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Dang tin moi' })
-  @ApiCreatedResponse({ type: PostResponseDto })
+  @ApiEnvelopeResponse(PostResponseDto, { status: HttpStatus.CREATED })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     example: errorExample(
@@ -87,7 +89,7 @@ export class PostsController {
   @Patch(':id')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Sua tin dang (chi chu tin, tin chua ban)' })
-  @ApiOkResponse({ type: PostResponseDto })
+  @ApiEnvelopeResponse(PostResponseDto)
   @ApiForbiddenResponse({
     type: ErrorResponseDto,
     example: errorExample(
