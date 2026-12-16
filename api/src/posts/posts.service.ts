@@ -4,8 +4,10 @@ import { Repository } from 'typeorm';
 import { AppError } from '../common/app-error';
 import { Category } from '../categories/category.entity';
 import { CreatePostDto } from './dto/create-post.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from './post.entity';
 import { PostStatus } from './post-status.enum';
+import { ErrorCode } from '../common/error-codes';
 
 @Injectable()
 export class PostsService {
@@ -24,7 +26,7 @@ export class PostsService {
     const post = await this.posts.findOneBy({ id });
     if (!post) {
       throw new AppError(
-        'POST_NOT_FOUND',
+        ErrorCode.POST_NOT_FOUND,
         'Không tìm thấy tin đăng',
         HttpStatus.NOT_FOUND,
       );
@@ -33,9 +35,7 @@ export class PostsService {
   }
 
   async create(dto: CreatePostDto, sellerId: string): Promise<Post> {
-    if (!(await this.categories.existsBy({ id: dto.categoryId }))) {
-      throw new AppError('CATEGORY_NOT_FOUND', 'Danh mục không tồn tại');
-    }
+    await this.assertCategoryExists(dto.categoryId);
     return this.posts.save(
       this.posts.create({
         title: dto.title,
@@ -46,5 +46,49 @@ export class PostsService {
         status: PostStatus.Available,
       }),
     );
+  }
+
+  async update(id: string, dto: UpdatePostDto, userId: string): Promise<Post> {
+    const post = await this.findOne(id);
+    this.assertCanModify(post, userId);
+    if (dto.categoryId) await this.assertCategoryExists(dto.categoryId);
+
+    if (dto.title !== undefined) post.title = dto.title;
+    if (dto.description !== undefined) post.description = dto.description;
+    if (dto.price !== undefined) post.price = String(dto.price);
+    if (dto.categoryId !== undefined) post.categoryId = dto.categoryId;
+    return this.posts.save(post);
+  }
+
+  async remove(id: string, userId: string): Promise<void> {
+    const post = await this.findOne(id);
+    this.assertCanModify(post, userId);
+    await this.posts.remove(post);
+  }
+
+  private assertCanModify(post: Post, userId: string): void {
+    if (post.sellerId !== userId) {
+      throw new AppError(
+        ErrorCode.NOT_POST_OWNER,
+        'Chỉ chủ tin mới sửa hoặc xoá tin này',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    if (post.status === PostStatus.Sold) {
+      throw new AppError(
+        ErrorCode.POST_SOLD,
+        'Tin đã bán, không sửa hoặc xoá được',
+        HttpStatus.CONFLICT,
+      );
+    }
+  }
+
+  private async assertCategoryExists(categoryId: string): Promise<void> {
+    if (!(await this.categories.existsBy({ id: categoryId }))) {
+      throw new AppError(
+        ErrorCode.CATEGORY_NOT_FOUND,
+        'Danh mục không tồn tại',
+      );
+    }
   }
 }

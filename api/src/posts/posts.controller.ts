@@ -1,7 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
   Param,
   ParseUUIDPipe,
   Post,
@@ -9,7 +13,10 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -20,7 +27,9 @@ import { Public } from '../auth/public.decorator';
 import { ErrorResponseDto, errorExample } from '../common/error-response.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostResponseDto } from './dto/post-response.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
 import { PostsService } from './posts.service';
+import { ErrorCode } from '../common/error-codes';
 
 @ApiTags('posts')
 @Controller('posts')
@@ -43,7 +52,7 @@ export class PostsController {
   @ApiNotFoundResponse({
     type: ErrorResponseDto,
     example: errorExample(
-      'POST_NOT_FOUND',
+      ErrorCode.POST_NOT_FOUND,
       'Khong tim thay tin dang',
       '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
     ),
@@ -61,7 +70,7 @@ export class PostsController {
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     example: errorExample(
-      'CATEGORY_NOT_FOUND',
+      ErrorCode.CATEGORY_NOT_FOUND,
       'Danh muc khong ton tai',
       '/v1/posts',
     ),
@@ -73,5 +82,49 @@ export class PostsController {
     return PostResponseDto.fromEntity(
       await this.postsService.create(dto, sellerId),
     );
+  }
+
+  @Patch(':id')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Sua tin dang (chi chu tin, tin chua ban)' })
+  @ApiOkResponse({ type: PostResponseDto })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    example: errorExample(
+      ErrorCode.NOT_POST_OWNER,
+      'Chi chu tin moi sua hoac xoa tin nay',
+      '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
+    ),
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    example: errorExample(
+      ErrorCode.POST_SOLD,
+      'Tin da ban, khong sua hoac xoa duoc',
+      '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
+    ),
+  })
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePostDto,
+    @CurrentUser('id') userId: string,
+  ): Promise<PostResponseDto> {
+    return PostResponseDto.fromEntity(
+      await this.postsService.update(id, dto, userId),
+    );
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xoa tin dang' })
+  @ApiNoContentResponse({ description: 'Da xoa' })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    await this.postsService.remove(id, userId);
   }
 }

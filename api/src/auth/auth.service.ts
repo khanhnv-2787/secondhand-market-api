@@ -11,6 +11,7 @@ import { User } from '../users/user.entity';
 import { AuthTokensResponseDto } from './dto/auth-tokens-response.dto';
 import type { JwtPayload } from './jwt-payload';
 import { RefreshTokensService } from './refresh-tokens.service';
+import { ErrorCode } from '../common/error-codes';
 
 export const BCRYPT_COST = 10;
 const PG_UNIQUE_VIOLATION = '23505';
@@ -49,7 +50,7 @@ export class AuthService {
     );
     if (!user || !ok) {
       throw new AppError(
-        'INVALID_CREDENTIALS',
+        ErrorCode.INVALID_CREDENTIALS,
         'Email hoặc mật khẩu sai',
         HttpStatus.UNAUTHORIZED,
       );
@@ -62,7 +63,7 @@ export class AuthService {
     const user = userId && (await this.users.findById(userId));
     if (!user) {
       throw new AppError(
-        'INVALID_REFRESH_TOKEN',
+        ErrorCode.INVALID_REFRESH_TOKEN,
         'Refresh token không hợp lệ',
         HttpStatus.UNAUTHORIZED,
       );
@@ -89,7 +90,7 @@ export class AuthService {
 
 function emailTaken() {
   return new AppError(
-    'EMAIL_TAKEN',
+    ErrorCode.EMAIL_TAKEN,
     'Email đã được sử dụng',
     HttpStatus.CONFLICT,
   );

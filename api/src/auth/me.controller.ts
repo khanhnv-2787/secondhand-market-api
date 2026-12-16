@@ -12,6 +12,7 @@ import { CurrentUser } from './current-user.decorator';
 import type { JwtPayload } from './jwt-payload';
 import { UsersService } from '../users/users.service';
 import { UserResponseDto } from '../users/user-response.dto';
+import { ErrorCode } from '../common/error-codes';
 
 @ApiTags('auth')
 @ApiBearerAuth()
@@ -24,13 +25,17 @@ export class MeController {
   @ApiOkResponse({ type: UserResponseDto })
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
-    example: errorExample('INVALID_TOKEN', 'Token khong hop le', '/v1/auth/me'),
+    example: errorExample(
+      ErrorCode.INVALID_TOKEN,
+      'Token khong hop le',
+      '/v1/auth/me',
+    ),
   })
   async me(@CurrentUser() payload: JwtPayload): Promise<UserResponseDto> {
     const user = await this.users.findById(payload.id);
     if (!user) {
       throw new AppError(
-        'INVALID_TOKEN',
+        ErrorCode.INVALID_TOKEN,
         'Token không hợp lệ',
         HttpStatus.UNAUTHORIZED,
       );
