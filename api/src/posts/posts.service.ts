@@ -48,9 +48,8 @@ export class PostsService {
     );
   }
 
-  async update(id: string, dto: UpdatePostDto, userId: string): Promise<Post> {
-    const post = await this.findOne(id);
-    this.assertCanModify(post, userId);
+  async update(post: Post, dto: UpdatePostDto): Promise<Post> {
+    this.assertNotSold(post);
     if (dto.categoryId) await this.assertCategoryExists(dto.categoryId);
 
     if (dto.title !== undefined) post.title = dto.title;
@@ -60,25 +59,17 @@ export class PostsService {
     return this.posts.save(post);
   }
 
-  async remove(id: string, userId: string): Promise<void> {
-    const post = await this.findOne(id);
-    this.assertCanModify(post, userId);
+  async remove(post: Post): Promise<void> {
+    this.assertNotSold(post);
     await this.posts.remove(post);
   }
 
-  private assertCanModify(post: Post, userId: string): void {
-    if (post.sellerId !== userId) {
-      throw new AppError(
-        ErrorCode.NOT_POST_OWNER,
-        'Chỉ chủ tin mới sửa hoặc xoá tin này',
-        HttpStatus.FORBIDDEN,
-      );
-    }
+  private assertNotSold(post: Post): void {
     if (post.status === PostStatus.Sold) {
       throw new AppError(
         ErrorCode.POST_SOLD,
         'Tin đã bán, không sửa hoặc xoá được',
-        HttpStatus.CONFLICT,
+        HttpStatus.FORBIDDEN,
       );
     }
   }

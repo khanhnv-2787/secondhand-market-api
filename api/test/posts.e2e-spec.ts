@@ -98,6 +98,13 @@ describe('Posts (e2e)', () => {
       expect(res.body.message).toBe('property sellerId should not exist');
     });
 
+    it('gửi kèm status: 400', async () => {
+      const res = await createPost({ ...validBody(), status: 'sold' }).expect(
+        400,
+      );
+      expect(res.body.message).toBe('property status should not exist');
+    });
+
     it('giá 0: 400, details giữ mảng gốc', async () => {
       const res = await createPost({ ...validBody(), price: 0 }).expect(400);
 
@@ -121,6 +128,7 @@ describe('Posts (e2e)', () => {
       ['giá âm', { price: -1 }],
       ['giá không phải số nguyên', { price: 10.5 }],
       ['categoryId không phải uuid', { categoryId: 'abc' }],
+      ['description rỗng', { description: '' }],
     ])('%s: 400', async (_label, patch) => {
       const res = await createPost({ ...validBody(), ...patch }).expect(400);
       expect(res.body.code).toBe('BAD_REQUEST');

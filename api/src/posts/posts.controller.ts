@@ -9,16 +9,17 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
-  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -29,6 +30,13 @@ import { ErrorResponseDto, errorExample } from '../common/error-response.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostResponseDto } from './dto/post-response.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { Post as PostEntity } from './post.entity';
+import {
+  LoadedPost,
+  PostPolicy,
+  RequirePostPolicy,
+} from './post-policy.decorator';
+import { PostPolicyGuard } from './post-policy.guard';
 import { PostsService } from './posts.service';
 import { ErrorCode } from '../common/error-codes';
 
@@ -87,46 +95,39 @@ export class PostsController {
   }
 
   @Patch(':id')
+  @RequirePostPolicy(PostPolicy.Owner)
+  @UseGuards(PostPolicyGuard)
   @ApiBearerAuth()
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Sua tin dang (chi chu tin, tin chua ban)' })
   @ApiEnvelopeResponse(PostResponseDto)
   @ApiForbiddenResponse({
     type: ErrorResponseDto,
     example: errorExample(
       ErrorCode.NOT_POST_OWNER,
-      'Chi chu tin moi sua hoac xoa tin nay',
-      '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
-    ),
-  })
-  @ApiConflictResponse({
-    type: ErrorResponseDto,
-    example: errorExample(
-      ErrorCode.POST_SOLD,
-      'Tin da ban, khong sua hoac xoa duoc',
+      'Chi chu tin moi sua duoc tin nay',
       '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
     ),
   })
   async update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @LoadedPost() post: PostEntity,
     @Body() dto: UpdatePostDto,
-    @CurrentUser('id') userId: string,
   ): Promise<PostResponseDto> {
     return PostResponseDto.fromEntity(
-      await this.postsService.update(id, dto, userId),
+      await this.postsService.update(post, dto),
     );
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePostPolicy(PostPolicy.OwnerOrAdmin)
+  @UseGuards(PostPolicyGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Xoa tin dang' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Xoa tin dang (chu tin hoac quan tri vien)' })
   @ApiNoContentResponse({ description: 'Da xoa' })
   @ApiForbiddenResponse({ type: ErrorResponseDto })
-  @ApiConflictResponse({ type: ErrorResponseDto })
-  async remove(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<void> {
-    await this.postsService.remove(id, userId);
+  async remove(@LoadedPost() post: PostEntity): Promise<void> {
+    await this.postsService.remove(post);
   }
 }

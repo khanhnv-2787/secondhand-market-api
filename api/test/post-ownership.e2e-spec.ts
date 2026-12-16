@@ -19,17 +19,24 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
   let dataSource: DataSource;
   let ownerToken: string;
   let otherToken: string;
+  let adminToken: string;
   let categoryId: string;
   let postId: string;
 
   const http = () => request(app.getHttpServer());
 
-  const signUp = async (name: string) => {
+  const signUp = async (name: string, role?: 'admin') => {
     const email = `${EMAIL_PREFIX}${name}-${Date.now()}@example.com`;
     await http()
       .post('/v1/auth/register')
       .send({ email, password: PASSWORD, displayName: name })
       .expect(201);
+    if (role) {
+      await dataSource.query('UPDATE users SET role = $1 WHERE email = $2', [
+        role,
+        email,
+      ]);
+    }
     const res = await http()
       .post('/v1/auth/login')
       .send({ email, password: PASSWORD })
@@ -52,6 +59,7 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
 
     ownerToken = await signUp('owner');
     otherToken = await signUp('other');
+    adminToken = await signUp('admin', 'admin');
     categoryId = (await dataSource.getRepository(Category).findOneByOrFail({}))
       .id;
   });
@@ -115,15 +123,27 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
       expect(saved.title).toBe('Ban ghe');
     });
 
-    it('tin đã bán: chủ tin cũng 409 POST_SOLD', async () => {
+    it('tin đã bán: chủ tin cũng 403 POST_SOLD', async () => {
       await markSold();
 
-      const res = await patch(postId, { title: 'Moi' }, ownerToken).expect(409);
+      const res = await patch(postId, { title: 'Moi' }, ownerToken).expect(403);
       expect(res.body.code).toBe('POST_SOLD');
     });
 
     it('không có token: 401', async () => {
       await patch(postId, { title: 'Moi' }).expect(401);
+    });
+
+    it('admin sửa tin người khác: 403 NOT_POST_OWNER', async () => {
+      const res = await patch(postId, { title: 'Hack' }, adminToken).expect(
+        403,
+      );
+      expect(res.body.code).toBe('NOT_POST_OWNER');
+    });
+
+    it('id không phải uuid: 400', async () => {
+      const res = await patch('abc', { title: 'Moi' }, ownerToken).expect(400);
+      expect(res.body.message).toBe('Validation failed (uuid is expected)');
     });
 
     it('tin không tồn tại: 404', async () => {
@@ -159,15 +179,29 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
       await http().get(`/v1/posts/${postId}`).expect(200);
     });
 
-    it('tin đã bán: 409 POST_SOLD', async () => {
+    it('tin đã bán: 403 POST_SOLD', async () => {
       await markSold();
 
-      const res = await remove(postId, ownerToken).expect(409);
+      const res = await remove(postId, ownerToken).expect(403);
       expect(res.body.code).toBe('POST_SOLD');
     });
 
     it('không có token: 401', async () => {
       await remove(postId).expect(401);
+    });
+
+    it('admin xoá tin người khác: 204', async () => {
+      await remove(postId, adminToken).expect(204);
+      await http().get(`/v1/posts/${postId}`).expect(404);
+    });
+
+    it('tin không tồn tại: 404', async () => {
+      const res = await remove(MISSING_ID, ownerToken).expect(404);
+      expect(res.body.code).toBe('POST_NOT_FOUND');
+    });
+
+    it('id không phải uuid: 400', async () => {
+      await remove('abc', ownerToken).expect(400);
     });
   });
 });

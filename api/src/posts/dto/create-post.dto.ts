@@ -24,6 +24,7 @@ export class CreatePostDto {
   @ApiPropertyOptional({ example: 'Con tot, it su dung' })
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   description?: string;
 
   @ApiProperty({ example: 120000, minimum: 1, description: 'Gia (VND)' })
