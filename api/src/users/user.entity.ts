@@ -1,3 +1,4 @@
+import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -18,6 +19,7 @@ export class User {
   @Column({ length: 255, unique: true })
   email: string;
 
+  @Exclude()
   @Column({ name: 'password_hash', length: 255 })
   passwordHash: string;
 

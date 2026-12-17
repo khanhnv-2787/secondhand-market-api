@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ErrorCode } from './error-codes';
 
 export class ErrorResponseDto {
   @ApiProperty({
-    example: 'POST_NOT_FOUND',
+    example: ErrorCode.POST_NOT_FOUND,
     description: 'Ma loi UPPER_SNAKE, client so khop truong nay',
   })
   code!: string;
@@ -23,7 +24,7 @@ export class ErrorResponseDto {
 }
 
 export function errorExample(
-  code: string,
+  code: ErrorCode,
   message: string,
   path: string,
   details?: unknown,

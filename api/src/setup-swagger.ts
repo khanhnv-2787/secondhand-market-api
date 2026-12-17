@@ -7,6 +7,7 @@ export function setupSwagger(app: INestApplication): void {
     .setDescription('REST API cho mini-project')
     .setVersion('1.0')
     .addTag('auth', 'Dang ky, dang nhap, nguoi dung hien tai')
+    .addTag('categories', 'Danh muc')
     .addTag('posts', 'Tin dang')
     .addTag('orders', 'Don mua')
     .addTag('health', 'Kiem tra tinh trang he thong')

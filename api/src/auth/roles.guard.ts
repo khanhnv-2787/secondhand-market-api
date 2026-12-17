@@ -9,6 +9,7 @@ import { AppError } from '../common/app-error';
 import { UserRole } from '../users/user-role.enum';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 import { ROLES_KEY } from './roles.decorator';
+import { ErrorCode } from '../common/error-codes';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -24,7 +25,7 @@ export class RolesGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!required.includes(req.user?.role)) {
       throw new AppError(
-        'FORBIDDEN_ROLE',
+        ErrorCode.FORBIDDEN_ROLE,
         'Vai trò không đủ quyền',
         HttpStatus.FORBIDDEN,
       );

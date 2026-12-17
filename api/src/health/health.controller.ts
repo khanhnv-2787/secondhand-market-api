@@ -17,6 +17,7 @@ import {
 import { Public } from '../auth/public.decorator';
 import { SkipThrottle } from '@nestjs/throttler';
 import { SKIP_RATE_LIMIT } from '../common/rate-limits';
+import { ErrorCode } from '../common/error-codes';
 
 const DB_PING_TIMEOUT_MS = 2000;
 
@@ -36,7 +37,7 @@ export class HealthController {
     description: 'Loi he thong',
     type: ErrorResponseDto,
     example: errorExample(
-      'SERVICE_UNAVAILABLE',
+      ErrorCode.SERVICE_UNAVAILABLE,
       HEALTH_DOWN_MESSAGE,
       '/v1/health',
       {

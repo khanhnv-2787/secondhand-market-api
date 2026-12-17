@@ -19,6 +19,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { Public } from './public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import { AUTH_RATE_LIMIT } from '../common/rate-limits';
+import { ErrorCode } from '../common/error-codes';
 
 @ApiTags('auth')
 @Public()
@@ -34,7 +35,7 @@ export class AuthController {
   @ApiConflictResponse({
     type: ErrorResponseDto,
     example: errorExample(
-      'EMAIL_TAKEN',
+      ErrorCode.EMAIL_TAKEN,
       'Email da duoc su dung',
       '/v1/auth/register',
     ),
@@ -51,7 +52,7 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
     example: errorExample(
-      'INVALID_CREDENTIALS',
+      ErrorCode.INVALID_CREDENTIALS,
       'Email hoac mat khau sai',
       '/v1/auth/login',
     ),
@@ -68,7 +69,7 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
     example: errorExample(
-      'INVALID_REFRESH_TOKEN',
+      ErrorCode.INVALID_REFRESH_TOKEN,
       'Refresh token khong hop le',
       '/v1/auth/refresh',
     ),

@@ -10,6 +10,7 @@ import type { Request } from 'express';
 import { AppError } from '../common/app-error';
 import type { JwtPayload } from './jwt-payload';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { ErrorCode } from '../common/error-codes';
 
 export type AuthenticatedRequest = Request & { user: JwtPayload };
 
@@ -31,7 +32,7 @@ export class JwtAuthGuard implements CanActivate {
     const token = extractBearerToken(req);
     if (!token) {
       throw new AppError(
-        'MISSING_TOKEN',
+        ErrorCode.MISSING_TOKEN,
         'Thiếu access token',
         HttpStatus.UNAUTHORIZED,
       );
@@ -41,7 +42,7 @@ export class JwtAuthGuard implements CanActivate {
       req.user = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new AppError(
-        'INVALID_TOKEN',
+        ErrorCode.INVALID_TOKEN,
         'Token không hợp lệ',
         HttpStatus.UNAUTHORIZED,
       );
