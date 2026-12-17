@@ -76,6 +76,10 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
   afterAll(async () => {
     const pattern = `${EMAIL_PREFIX}%`;
     await dataSource.query(
+      'DELETE FROM orders WHERE buyer_id IN (SELECT id FROM users WHERE email LIKE $1)',
+      [pattern],
+    );
+    await dataSource.query(
       'DELETE FROM posts WHERE seller_id IN (SELECT id FROM users WHERE email LIKE $1)',
       [pattern],
     );
@@ -165,6 +169,22 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
     it('giá 0: 400', async () => {
       await patch(postId, { price: 0 }, ownerToken).expect(400);
     });
+
+    it.each(['title', 'price', 'categoryId'])(
+      '%s: null: 400, tin không đổi',
+      async (field) => {
+        const res = await patch(postId, { [field]: null }, ownerToken).expect(
+          400,
+        );
+        expect(res.body.code).toBe('BAD_REQUEST');
+
+        const saved = await dataSource
+          .getRepository(Post)
+          .findOneByOrFail({ id: postId });
+        expect(saved.title).toBe('Ban ghe');
+        expect(saved.price).toBe('200000');
+      },
+    );
   });
 
   describe('DELETE /v1/posts/:id', () => {
@@ -188,6 +208,21 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
 
     it('không có token: 401', async () => {
       await remove(postId).expect(401);
+    });
+
+    it('tin đã có đơn: 409 POST_HAS_ORDERS, tin vẫn còn', async () => {
+      const buyer = await http()
+        .get('/v1/auth/me')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await dataSource.query(
+        'INSERT INTO orders (buyer_id, post_id) VALUES ($1, $2)',
+        [buyer.body.id, postId],
+      );
+
+      const res = await remove(postId, ownerToken).expect(409);
+      expect(res.body.code).toBe('POST_HAS_ORDERS');
+      await http().get(`/v1/posts/${postId}`).expect(200);
     });
 
     it('admin xoá tin người khác: 204', async () => {

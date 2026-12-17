@@ -15,6 +15,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -127,6 +128,14 @@ export class PostsController {
   @ApiOperation({ summary: 'Xoa tin dang (chu tin hoac quan tri vien)' })
   @ApiNoContentResponse({ description: 'Da xoa' })
   @ApiForbiddenResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    example: errorExample(
+      ErrorCode.POST_HAS_ORDERS,
+      'Tin da co don mua, khong xoa duoc',
+      '/v1/posts/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
+    ),
+  })
   async remove(@LoadedPost() post: PostEntity): Promise<void> {
     await this.postsService.remove(post);
   }

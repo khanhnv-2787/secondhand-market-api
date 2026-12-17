@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AppError } from '../common/app-error';
 import { Category } from '../categories/category.entity';
+import { Order } from '../orders/order.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from './post.entity';
@@ -16,6 +17,8 @@ export class PostsService {
     private readonly posts: Repository<Post>,
     @InjectRepository(Category)
     private readonly categories: Repository<Category>,
+    @InjectRepository(Order)
+    private readonly orders: Repository<Order>,
   ) {}
 
   findAll(): Promise<Post[]> {
@@ -61,6 +64,13 @@ export class PostsService {
 
   async remove(post: Post): Promise<void> {
     this.assertNotSold(post);
+    if (await this.orders.existsBy({ postId: post.id })) {
+      throw new AppError(
+        ErrorCode.POST_HAS_ORDERS,
+        'Tin đã có đơn mua, không xoá được',
+        HttpStatus.CONFLICT,
+      );
+    }
     await this.posts.remove(post);
   }
 

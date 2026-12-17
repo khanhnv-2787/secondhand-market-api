@@ -6,9 +6,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
+
+export const MAX_PRICE = 999_999_999;
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -23,13 +26,20 @@ export class CreatePostDto {
 
   @ApiPropertyOptional({ example: 'Con tot, it su dung' })
   @IsOptional()
+  @Transform(trim)
   @IsString()
   @IsNotEmpty()
   description?: string;
 
-  @ApiProperty({ example: 120000, minimum: 1, description: 'Gia (VND)' })
+  @ApiProperty({
+    example: 120000,
+    minimum: 1,
+    maximum: MAX_PRICE,
+    description: 'Gia (VND)',
+  })
   @IsInt()
   @Min(1)
+  @Max(MAX_PRICE)
   price!: number;
 
   @ApiProperty({

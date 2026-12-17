@@ -129,9 +129,19 @@ describe('Posts (e2e)', () => {
       ['giá không phải số nguyên', { price: 10.5 }],
       ['categoryId không phải uuid', { categoryId: 'abc' }],
       ['description rỗng', { description: '' }],
+      ['description toàn khoảng trắng', { description: '   ' }],
+      ['giá vượt giới hạn cột', { price: 1_000_000_000_000 }],
     ])('%s: 400', async (_label, patch) => {
       const res = await createPost({ ...validBody(), ...patch }).expect(400);
       expect(res.body.code).toBe('BAD_REQUEST');
+    });
+
+    it('giá bằng giới hạn cột: 201', async () => {
+      const res = await createPost({
+        ...validBody(),
+        price: 999_999_999,
+      }).expect(201);
+      expect(res.body.data.price).toBe(999_999_999);
     });
 
     it('danh mục không tồn tại: 400 CATEGORY_NOT_FOUND', async () => {
