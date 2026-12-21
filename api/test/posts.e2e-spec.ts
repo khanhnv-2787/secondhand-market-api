@@ -298,11 +298,11 @@ describe('Posts (e2e)', () => {
           q,
         );
 
-      const withZero = build({ minPrice: 0 });
-      expect(withZero.getQuery()).toContain('WHERE "post"."price" >= :min');
-      expect(withZero.getParameters()).toMatchObject({ min: 0 });
+      const [sql, params] = build({ minPrice: 0 }).getQueryAndParameters();
+      expect(sql).toContain('WHERE "post"."price" >= $1');
+      expect(params).toEqual([0]);
 
-      expect(build({}).getQuery()).not.toContain('WHERE');
+      expect(build({}).getQueryAndParameters()[0]).not.toContain('WHERE');
     });
 
     it('tìm theo từ khoá: không phân biệt hoa thường, khớp giữa chuỗi', async () => {
@@ -452,6 +452,41 @@ describe('Posts (e2e)', () => {
 
       expect(large).toBe(small);
       expect(large).toBeLessThanOrEqual(3);
+    });
+
+    it('page=3&limit=5: 5 tin, meta.page là 3', async () => {
+      for (let i = 0; i < 15; i++) await createPost(validBody()).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 3, limit: 5 })
+        .expect(200);
+
+      expect(res.body.data).toHaveLength(5);
+      expect(res.body.meta).toMatchObject({ page: 3, limit: 5 });
+    });
+
+    it('trang 1 và trang 2 cùng tham số: không có tin nào trùng', async () => {
+      const price = 555_000;
+      for (let i = 0; i < 6; i++) {
+        await createPost({ ...validBody(), price }).expect(201);
+      }
+      const query = { sortBy: 'price', order: 'ASC', limit: 3 };
+
+      const page1 = await http()
+        .get('/v1/posts')
+        .query({ ...query, page: 1 })
+        .expect(200);
+      const page2 = await http()
+        .get('/v1/posts')
+        .query({ ...query, page: 2 })
+        .expect(200);
+
+      const ids1 = page1.body.data.map((p: { id: string }) => p.id);
+      const ids2 = page2.body.data.map((p: { id: string }) => p.id);
+      expect(ids1).toHaveLength(3);
+      expect(ids2).toHaveLength(3);
+      expect(ids1.filter((id: string) => ids2.includes(id))).toEqual([]);
     });
 
     it('không truyền limit: tối đa 20 tin', async () => {
