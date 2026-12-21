@@ -181,6 +181,43 @@ describe('Posts (e2e)', () => {
       expect(res.body.data[0].id).toBe(all[1].id);
     });
 
+    it('meta: page, limit, total, totalPages khớp DB', async () => {
+      for (let i = 0; i < 3; i++) await createPost(validBody()).expect(201);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts',
+      );
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 1, limit: 2 })
+        .expect(200);
+
+      expect(res.body.meta).toMatchObject({
+        page: 1,
+        limit: 2,
+        total: count,
+        totalPages: Math.ceil(count / 2),
+      });
+      expect(new Date(res.body.meta.requestedAt).toISOString()).toBe(
+        res.body.meta.requestedAt,
+      );
+    });
+
+    it('trang vượt quá: data rỗng, total vẫn đúng', async () => {
+      await createPost(validBody()).expect(201);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts',
+      );
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: count + 1, limit: 1 })
+        .expect(200);
+
+      expect(res.body.data).toEqual([]);
+      expect(res.body.meta).toMatchObject({ total: count, totalPages: count });
+    });
+
     it('không truyền limit: tối đa 20 tin', async () => {
       for (let i = 0; i < 21; i++) await createPost(validBody()).expect(201);
 
