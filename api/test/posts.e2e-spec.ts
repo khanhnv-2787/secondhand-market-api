@@ -304,6 +304,72 @@ describe('Posts (e2e)', () => {
       expect(build({}).getQuery()).not.toContain('WHERE');
     });
 
+    it('tìm theo từ khoá: không phân biệt hoa thường, khớp giữa chuỗi', async () => {
+      const tag = `Kw${Date.now()}`;
+      const hit = (
+        await createPost({
+          ...validBody(),
+          title: `Ban phim ${tag} co`,
+        }).expect(201)
+      ).body.data;
+      const miss = (await createPost(validBody()).expect(201)).body.data;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ q: tag.toLowerCase(), limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toEqual([hit.id]);
+      expect(ids).not.toContain(miss.id);
+    });
+
+    it('từ khoá chứa % và _ được hiểu theo nghĩa đen', async () => {
+      const tag = `Pct${Date.now()}`;
+      const literal = (
+        await createPost({ ...validBody(), title: `${tag} giam 50%` }).expect(
+          201,
+        )
+      ).body.data;
+      await createPost({ ...validBody(), title: `${tag} giam 500` }).expect(
+        201,
+      );
+
+      const pct = await http()
+        .get('/v1/posts')
+        .query({ q: `${tag} giam 50%` })
+        .expect(200);
+      expect(pct.body.data.map((p: { id: string }) => p.id)).toEqual([
+        literal.id,
+      ]);
+
+      const underscore = await http()
+        .get('/v1/posts')
+        .query({ q: `${tag} giam 50_` })
+        .expect(200);
+      expect(underscore.body.data).toEqual([]);
+    });
+
+    it('từ khoá dài quá 100 ký tự: 400', async () => {
+      const res = await http()
+        .get('/v1/posts')
+        .query({ q: 'a'.repeat(101) })
+        .expect(400);
+      expect(res.body.message).toContain(
+        'q must be shorter than or equal to 100 characters',
+      );
+    });
+
+    it('SQL: từ khoá đi qua tham số, không nằm trong câu truy vấn', () => {
+      const qb = applyPostFilters(
+        dataSource.getRepository(Post).createQueryBuilder('post'),
+        { q: "x' OR 1=1 --" },
+      );
+      expect(qb.getQuery()).toContain('"post"."title" ILIKE :kw');
+      expect(qb.getQuery()).not.toContain('OR 1=1');
+      expect(qb.getParameters()).toMatchObject({ kw: "%x' OR 1=1 --%" });
+    });
+
     it('không truyền limit: tối đa 20 tin', async () => {
       for (let i = 0; i < 21; i++) await createPost(validBody()).expect(201);
 
