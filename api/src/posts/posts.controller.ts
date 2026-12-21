@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -26,10 +27,12 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 import { Public } from '../auth/public.decorator';
 import { ApiEnvelopeResponse } from '../common/api-envelope-response.decorator';
+import { Paginated } from '../common/paginated-result';
 import { TransformInterceptor } from '../common/transform.interceptor';
 import { ErrorResponseDto, errorExample } from '../common/error-response.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostResponseDto } from './dto/post-response.dto';
+import { QueryPostsDto } from './dto/query-posts.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post as PostEntity } from './post.entity';
 import {
@@ -50,9 +53,11 @@ export class PostsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Danh sach tin dang' })
-  @ApiEnvelopeResponse(PostResponseDto, { isArray: true })
-  async findAll(): Promise<PostResponseDto[]> {
-    const posts = await this.postsService.findAll();
+  @ApiEnvelopeResponse(PostResponseDto, { paginated: true })
+  async findAll(
+    @Query() query: QueryPostsDto,
+  ): Promise<Paginated<PostResponseDto>> {
+    const posts = await this.postsService.findAll(query);
     return posts.map((post) => PostResponseDto.fromEntity(post));
   }
 

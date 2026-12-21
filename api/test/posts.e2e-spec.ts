@@ -167,6 +167,42 @@ describe('Posts (e2e)', () => {
       );
       expect(times).toEqual([...times].sort((a, b) => b - a));
     });
+
+    it('page và limit: cắt đúng trang', async () => {
+      for (let i = 0; i < 3; i++) await createPost(validBody()).expect(201);
+      const all = (await http().get('/v1/posts').expect(200)).body.data;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 2, limit: 1 })
+        .expect(200);
+
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].id).toBe(all[1].id);
+    });
+
+    it('không truyền limit: tối đa 20 tin', async () => {
+      for (let i = 0; i < 21; i++) await createPost(validBody()).expect(201);
+
+      const res = await http().get('/v1/posts').expect(200);
+      expect(res.body.data).toHaveLength(20);
+    });
+
+    it.each([
+      ['limit=51', { limit: 51 }, 'limit must not be greater than 50'],
+      ['limit=0', { limit: 0 }, 'limit must not be less than 1'],
+      ['page=0', { page: 0 }, 'page must not be less than 1'],
+      ['page=abc', { page: 'abc' }, 'page must be an integer number'],
+      ['limit=1.5', { limit: 1.5 }, 'limit must be an integer number'],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toContain(message);
+    });
+
+    it('tham số lạ: 400', async () => {
+      const res = await http().get('/v1/posts').query({ foo: 1 }).expect(400);
+      expect(res.body.message).toBe('property foo should not exist');
+    });
   });
 
   describe('GET /v1/posts/:id', () => {
