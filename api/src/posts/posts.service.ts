@@ -7,6 +7,7 @@ import { Category } from '../categories/category.entity';
 import { Order } from '../orders/order.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { QueryPostsDto } from './dto/query-posts.dto';
+import { applyPostFilters } from './apply-post-filters';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from './post.entity';
 import { PostStatus } from './post-status.enum';
@@ -23,9 +24,12 @@ export class PostsService {
     private readonly orders: Repository<Order>,
   ) {}
 
-  async findAll({ page, limit }: QueryPostsDto): Promise<Paginated<Post>> {
-    const [items, total] = await this.posts
-      .createQueryBuilder('post')
+  async findAll(q: QueryPostsDto): Promise<Paginated<Post>> {
+    const { page, limit } = q;
+    const [items, total] = await applyPostFilters(
+      this.posts.createQueryBuilder('post'),
+      q,
+    )
       .orderBy('post.createdAt', 'DESC')
       .addOrderBy('post.id', 'DESC')
       .skip((page - 1) * limit)

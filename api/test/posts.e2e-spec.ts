@@ -8,6 +8,8 @@ import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { Category } from './../src/categories/category.entity';
 import { Post } from './../src/posts/post.entity';
+import { applyPostFilters } from './../src/posts/apply-post-filters';
+import { QueryPostsDto } from './../src/posts/dto/query-posts.dto';
 
 const PASSWORD = 'matkhau123';
 const EMAIL_PREFIX = 'posts-e2e-';
@@ -216,6 +218,90 @@ describe('Posts (e2e)', () => {
 
       expect(res.body.data).toEqual([]);
       expect(res.body.meta).toMatchObject({ total: count, totalPages: count });
+    });
+
+    it('lọc theo danh mục: chỉ trả tin của danh mục đó', async () => {
+      const other = await dataSource
+        .getRepository(Category)
+        .createQueryBuilder('c')
+        .where('c.id != :id', { id: categoryId })
+        .getOneOrFail();
+      const inOther = (
+        await createPost({ ...validBody(), categoryId: other.id }).expect(201)
+      ).body.data;
+      await createPost(validBody()).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ categoryId: other.id, limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toContain(inOther.id);
+      expect(
+        res.body.data.every(
+          (p: { categoryId: string }) => p.categoryId === other.id,
+        ),
+      ).toBe(true);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts WHERE category_id = $1',
+        [other.id],
+      );
+      expect(res.body.meta.total).toBe(count);
+    });
+
+    it('lọc theo khoảng giá: gồm cả hai biên', async () => {
+      const make = async (price: number) =>
+        (await createPost({ ...validBody(), price }).expect(201)).body.data
+          .id as string;
+      const [p101, p202, p303, p404] = [
+        await make(101),
+        await make(202),
+        await make(303),
+        await make(404),
+      ];
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 202, maxPrice: 303, limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toEqual(expect.arrayContaining([p202, p303]));
+      expect(ids).not.toContain(p101);
+      expect(ids).not.toContain(p404);
+      expect(
+        res.body.data.every(
+          (p: { price: number }) => p.price >= 202 && p.price <= 303,
+        ),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['categoryId=abc', { categoryId: 'abc' }, 'categoryId must be a UUID'],
+      ['minPrice=-1', { minPrice: -1 }, 'minPrice must not be less than 0'],
+      [
+        'maxPrice=abc',
+        { maxPrice: 'abc' },
+        'maxPrice must be an integer number',
+      ],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toContain(message);
+    });
+
+    it('SQL: minPrice=0 vẫn ghép điều kiện, không tham số thì không có WHERE', () => {
+      const build = (q: Partial<QueryPostsDto>) =>
+        applyPostFilters(
+          dataSource.getRepository(Post).createQueryBuilder('post'),
+          q,
+        );
+
+      const withZero = build({ minPrice: 0 });
+      expect(withZero.getQuery()).toContain('WHERE "post"."price" >= :min');
+      expect(withZero.getParameters()).toMatchObject({ min: 0 });
+
+      expect(build({}).getQuery()).not.toContain('WHERE');
     });
 
     it('không truyền limit: tối đa 20 tin', async () => {
