@@ -370,6 +370,59 @@ describe('Posts (e2e)', () => {
       expect(qb.getParameters()).toMatchObject({ kw: "%x' OR 1=1 --%" });
     });
 
+    it('sortBy=price&order=ASC: giá tăng dần', async () => {
+      await createPost({ ...validBody(), price: 900 }).expect(201);
+      await createPost({ ...validBody(), price: 100 }).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ sortBy: 'price', order: 'ASC', limit: 50 })
+        .expect(200);
+
+      const prices: number[] = res.body.data.map(
+        (p: { price: number }) => p.price,
+      );
+      expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    });
+
+    it('cùng giá: thứ tự ổn định theo id', async () => {
+      const price = 777_000 + Math.floor(Math.random() * 1000);
+      for (let i = 0; i < 3; i++) {
+        await createPost({ ...validBody(), price }).expect(201);
+      }
+
+      const get = (order: string) =>
+        http()
+          .get('/v1/posts')
+          .query({ sortBy: 'price', order, minPrice: price, maxPrice: price })
+          .expect(200);
+      const asc: string[] = (await get('ASC')).body.data.map(
+        (p: { id: string }) => p.id,
+      );
+      const desc: string[] = (await get('DESC')).body.data.map(
+        (p: { id: string }) => p.id,
+      );
+
+      expect(asc).toEqual([...asc].sort());
+      expect(desc).toEqual([...asc].reverse());
+    });
+
+    it.each([
+      [
+        'sortBy=sellerId',
+        { sortBy: 'sellerId' },
+        'sortBy must be one of the following values: createdAt, price',
+      ],
+      [
+        'order=random',
+        { order: 'random' },
+        'order must be one of the following values: ASC, DESC',
+      ],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toBe(message);
+    });
+
     it('không truyền limit: tối đa 20 tin', async () => {
       for (let i = 0; i < 21; i++) await createPost(validBody()).expect(201);
 

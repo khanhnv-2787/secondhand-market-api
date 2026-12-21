@@ -25,13 +25,13 @@ export class PostsService {
   ) {}
 
   async findAll(q: QueryPostsDto): Promise<Paginated<Post>> {
-    const { page, limit } = q;
+    const { page, limit, sortBy, order } = q;
     const [items, total] = await applyPostFilters(
       this.posts.createQueryBuilder('post'),
       q,
     )
-      .orderBy('post.createdAt', 'DESC')
-      .addOrderBy('post.id', 'DESC')
+      .orderBy(`post.${sortBy}`, order)
+      .addOrderBy('post.id', order)
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();

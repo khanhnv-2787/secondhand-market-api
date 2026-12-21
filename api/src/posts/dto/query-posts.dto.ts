@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +11,9 @@ import {
   Min,
 } from 'class-validator';
 import { MAX_PRICE } from './create-post.dto';
+
+export const POST_SORT_FIELDS = ['createdAt', 'price'] as const;
+export const SORT_ORDERS = ['ASC', 'DESC'] as const;
 
 export class QueryPostsDto {
   @ApiPropertyOptional({ minimum: 1, default: 1 })
@@ -56,4 +60,14 @@ export class QueryPostsDto {
   @Min(0)
   @Max(MAX_PRICE)
   maxPrice?: number;
+
+  @ApiPropertyOptional({ enum: POST_SORT_FIELDS, default: 'createdAt' })
+  @IsOptional()
+  @IsIn(POST_SORT_FIELDS)
+  sortBy: (typeof POST_SORT_FIELDS)[number] = 'createdAt';
+
+  @ApiPropertyOptional({ enum: SORT_ORDERS, default: 'DESC' })
+  @IsOptional()
+  @IsIn(SORT_ORDERS)
+  order: (typeof SORT_ORDERS)[number] = 'DESC';
 }
