@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { buildErrorResponseBody } from '../common/build-error-response-body';
+import { ErrorCode } from '../common/error-codes';
 
 export const HEALTH_DOWN_MESSAGE = 'Hệ thống chưa sẵn sàng';
 
@@ -26,7 +27,7 @@ export class HealthCheckExceptionFilter implements ExceptionFilter {
       .json(
         buildErrorResponseBody(
           req,
-          'SERVICE_UNAVAILABLE',
+          ErrorCode.SERVICE_UNAVAILABLE,
           HEALTH_DOWN_MESSAGE,
           exception.getResponse(),
         ),

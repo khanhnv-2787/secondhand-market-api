@@ -11,13 +11,18 @@ import { PricingConfigDto } from './pricing-config.dto';
 import { ErrorResponseDto, errorExample } from './common/error-response.dto';
 import { GENERIC_MESSAGE } from './common/all-exceptions.filter';
 import { Public } from './auth/public.decorator';
+import { ErrorCode } from './common/error-codes';
 
 @ApiTags('app')
 @Public()
 @ApiInternalServerErrorResponse({
   description: 'Loi he thong',
   type: ErrorResponseDto,
-  example: errorExample('INTERNAL_SERVER_ERROR', GENERIC_MESSAGE, '/v1'),
+  example: errorExample(
+    ErrorCode.INTERNAL_SERVER_ERROR,
+    GENERIC_MESSAGE,
+    '/v1',
+  ),
 })
 @Controller()
 export class AppController {

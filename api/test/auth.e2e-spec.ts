@@ -79,15 +79,15 @@ describe('Auth (e2e)', () => {
       expect(user.passwordHash).toMatch(/^\$2b\$10\$.{53}$/);
     });
 
-    it('không tự cấp được admin', async () => {
+    it('gửi kèm role: 400', async () => {
       const res = await register({
         email,
         password: PASSWORD,
         displayName: 'Khanh',
         role: 'admin',
-      }).expect(201);
+      }).expect(400);
 
-      expect(res.body.role).toBe('member');
+      expect(res.body.message).toBe('property role should not exist');
     });
 
     it('email trùng: 409', async () => {
