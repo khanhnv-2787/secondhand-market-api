@@ -4,6 +4,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { Category } from './../src/categories/category.entity';
@@ -421,6 +422,36 @@ describe('Posts (e2e)', () => {
     ])('%s: 400', async (_label, query, message) => {
       const res = await http().get('/v1/posts').query(query).expect(400);
       expect(res.body.message).toBe(message);
+    });
+
+    it('kèm người bán: chỉ id và displayName, không lộ email', async () => {
+      const created = (await createPost(validBody()).expect(201)).body.data;
+
+      const res = await http().get('/v1/posts').expect(200);
+      const item = res.body.data.find(
+        (p: { id: string }) => p.id === created.id,
+      );
+
+      expect(item.seller).toEqual({ id: userId, displayName: 'Seller' });
+    });
+
+    it('số truy vấn không tăng theo limit (không N+1)', async () => {
+      for (let i = 0; i < 5; i++) await createPost(validBody()).expect(201);
+      const countQueries = async (limit: number) => {
+        const spy = jest.spyOn(PostgresQueryRunner.prototype, 'query');
+        try {
+          await http().get('/v1/posts').query({ limit }).expect(200);
+          return spy.mock.calls.length;
+        } finally {
+          spy.mockRestore();
+        }
+      };
+
+      const small = await countQueries(1);
+      const large = await countQueries(5);
+
+      expect(large).toBe(small);
+      expect(large).toBeLessThanOrEqual(3);
     });
 
     it('không truyền limit: tối đa 20 tin', async () => {

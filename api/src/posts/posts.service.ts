@@ -27,7 +27,10 @@ export class PostsService {
   async findAll(q: QueryPostsDto): Promise<Paginated<Post>> {
     const { page, limit, sortBy, order } = q;
     const [items, total] = await applyPostFilters(
-      this.posts.createQueryBuilder('post'),
+      this.posts
+        .createQueryBuilder('post')
+        .leftJoin('post.seller', 'seller')
+        .addSelect(['seller.id', 'seller.displayName']),
       q,
     )
       .orderBy(`post.${sortBy}`, order)

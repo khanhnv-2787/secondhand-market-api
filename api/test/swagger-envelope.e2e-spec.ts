@@ -60,7 +60,7 @@ describe('Swagger envelope (e2e)', () => {
       type: 'object',
       required: ['data', 'meta'],
       properties: {
-        data: arrayOf('PostResponseDto'),
+        data: arrayOf('PostListItemDto'),
         meta: {
           type: 'object',
           required: ['requestedAt', 'page', 'limit', 'total', 'totalPages'],
