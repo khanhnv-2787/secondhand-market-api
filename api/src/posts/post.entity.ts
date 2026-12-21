@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -23,6 +24,7 @@ export class Post {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Index('idx_posts_price')
   @Column({ type: 'numeric', precision: 12, scale: 0 })
   price: string;
 
