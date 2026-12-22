@@ -10,17 +10,20 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsNotLessThanField } from '../../common/is-not-less-than-field.validator';
 import { MAX_PRICE } from './create-post.dto';
 
 export const POST_SORT_FIELDS = ['createdAt', 'price'] as const;
 export const SORT_ORDERS = ['ASC', 'DESC'] as const;
+export const MAX_PAGE = 10_000;
 
 export class QueryPostsDto {
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
+  @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page: number = 1;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
@@ -53,12 +56,17 @@ export class QueryPostsDto {
   @Max(MAX_PRICE)
   minPrice?: number;
 
-  @ApiPropertyOptional({ minimum: 0, maximum: MAX_PRICE })
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: MAX_PRICE,
+    description: 'Phai lon hon hoac bang minPrice',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(MAX_PRICE)
+  @IsNotLessThanField('minPrice')
   maxPrice?: number;
 
   @ApiPropertyOptional({ enum: POST_SORT_FIELDS, default: 'createdAt' })

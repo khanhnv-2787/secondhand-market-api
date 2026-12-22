@@ -291,6 +291,31 @@ describe('Posts (e2e)', () => {
       expect(res.body.message).toContain(message);
     });
 
+    it('minPrice lớn hơn maxPrice: 400', async () => {
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 500, maxPrice: 100 })
+        .expect(400);
+      expect(res.body.message).toContain(
+        'maxPrice must not be less than minPrice',
+      );
+    });
+
+    it('minPrice bằng maxPrice: 200, chỉ tin đúng giá đó', async () => {
+      const id = (await createPost({ ...validBody(), price: 777 }).expect(201))
+        .body.data.id as string;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 777, maxPrice: 777, limit: 50 })
+        .expect(200);
+
+      expect(res.body.data.map((p: { id: string }) => p.id)).toContain(id);
+      expect(
+        res.body.data.every((p: { price: number }) => p.price === 777),
+      ).toBe(true);
+    });
+
     it('SQL: minPrice=0 vẫn ghép điều kiện, không tham số thì không có WHERE', () => {
       const build = (q: Partial<QueryPostsDto>) =>
         applyPostFilters(
@@ -501,6 +526,12 @@ describe('Posts (e2e)', () => {
       ['limit=0', { limit: 0 }, 'limit must not be less than 1'],
       ['page=0', { page: 0 }, 'page must not be less than 1'],
       ['page=abc', { page: 'abc' }, 'page must be an integer number'],
+      ['page=10001', { page: 10001 }, 'page must not be greater than 10000'],
+      [
+        'page=99999999999999999999',
+        { page: '99999999999999999999' },
+        'page must not be greater than 10000',
+      ],
       ['limit=1.5', { limit: 1.5 }, 'limit must be an integer number'],
     ])('%s: 400', async (_label, query, message) => {
       const res = await http().get('/v1/posts').query(query).expect(400);
