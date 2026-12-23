@@ -2,9 +2,12 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AppError } from '../common/app-error';
+import { Paginated } from '../common/paginated-result';
 import { Category } from '../categories/category.entity';
 import { Order } from '../orders/order.entity';
 import { CreatePostDto } from './dto/create-post.dto';
+import { QueryPostsDto } from './dto/query-posts.dto';
+import { applyPostFilters } from './apply-post-filters';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from './post.entity';
 import { PostStatus } from './post-status.enum';
@@ -21,8 +24,27 @@ export class PostsService {
     private readonly orders: Repository<Order>,
   ) {}
 
-  findAll(): Promise<Post[]> {
-    return this.posts.find({ order: { createdAt: 'DESC' } });
+  async findAll(q: QueryPostsDto): Promise<Paginated<Post>> {
+    const { page, limit, sortBy, order } = q;
+    const [items, total] = await applyPostFilters(
+      this.posts
+        .createQueryBuilder('post')
+        .leftJoin('post.seller', 'seller')
+        .addSelect(['seller.id', 'seller.displayName']),
+      q,
+    )
+      .orderBy(`post.${sortBy}`, order)
+      .addOrderBy('post.id', order)
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return new Paginated(items, {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    });
   }
 
   async findOne(id: string): Promise<Post> {

@@ -4,10 +4,13 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { Category } from './../src/categories/category.entity';
 import { Post } from './../src/posts/post.entity';
+import { applyPostFilters } from './../src/posts/apply-post-filters';
+import { QueryPostsDto } from './../src/posts/dto/query-posts.dto';
 
 const PASSWORD = 'matkhau123';
 const EMAIL_PREFIX = 'posts-e2e-';
@@ -166,6 +169,378 @@ describe('Posts (e2e)', () => {
         Date.parse(p.createdAt),
       );
       expect(times).toEqual([...times].sort((a, b) => b - a));
+    });
+
+    it('page và limit: cắt đúng trang', async () => {
+      for (let i = 0; i < 3; i++) await createPost(validBody()).expect(201);
+      const all = (await http().get('/v1/posts').expect(200)).body.data;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 2, limit: 1 })
+        .expect(200);
+
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].id).toBe(all[1].id);
+    });
+
+    it('meta: page, limit, total, totalPages khớp DB', async () => {
+      for (let i = 0; i < 3; i++) await createPost(validBody()).expect(201);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts',
+      );
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 1, limit: 2 })
+        .expect(200);
+
+      expect(res.body.meta).toMatchObject({
+        page: 1,
+        limit: 2,
+        total: count,
+        totalPages: Math.ceil(count / 2),
+      });
+      expect(new Date(res.body.meta.requestedAt).toISOString()).toBe(
+        res.body.meta.requestedAt,
+      );
+    });
+
+    it('trang vượt quá: data rỗng, total vẫn đúng', async () => {
+      await createPost(validBody()).expect(201);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts',
+      );
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: count + 1, limit: 1 })
+        .expect(200);
+
+      expect(res.body.data).toEqual([]);
+      expect(res.body.meta).toMatchObject({ total: count, totalPages: count });
+    });
+
+    it('lọc theo danh mục: chỉ trả tin của danh mục đó', async () => {
+      const other = await dataSource
+        .getRepository(Category)
+        .createQueryBuilder('c')
+        .where('c.id != :id', { id: categoryId })
+        .getOneOrFail();
+      const inOther = (
+        await createPost({ ...validBody(), categoryId: other.id }).expect(201)
+      ).body.data;
+      await createPost(validBody()).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ categoryId: other.id, limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toContain(inOther.id);
+      expect(
+        res.body.data.every(
+          (p: { categoryId: string }) => p.categoryId === other.id,
+        ),
+      ).toBe(true);
+      const [{ count }] = await dataSource.query(
+        'SELECT COUNT(*)::int AS count FROM posts WHERE category_id = $1',
+        [other.id],
+      );
+      expect(res.body.meta.total).toBe(count);
+    });
+
+    it('lọc theo khoảng giá: gồm cả hai biên', async () => {
+      const make = async (price: number) =>
+        (await createPost({ ...validBody(), price }).expect(201)).body.data
+          .id as string;
+      const [p101, p202, p303, p404] = [
+        await make(101),
+        await make(202),
+        await make(303),
+        await make(404),
+      ];
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 202, maxPrice: 303, limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toEqual(expect.arrayContaining([p202, p303]));
+      expect(ids).not.toContain(p101);
+      expect(ids).not.toContain(p404);
+      expect(
+        res.body.data.every(
+          (p: { price: number }) => p.price >= 202 && p.price <= 303,
+        ),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['categoryId=abc', { categoryId: 'abc' }, 'categoryId must be a UUID'],
+      ['minPrice=-1', { minPrice: -1 }, 'minPrice must not be less than 0'],
+      [
+        'maxPrice=abc',
+        { maxPrice: 'abc' },
+        'maxPrice must be an integer number',
+      ],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toContain(message);
+    });
+
+    it('minPrice lớn hơn maxPrice: 400', async () => {
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 500, maxPrice: 100 })
+        .expect(400);
+      expect(res.body.message).toContain(
+        'maxPrice must not be less than minPrice',
+      );
+    });
+
+    it('minPrice bằng maxPrice: 200, chỉ tin đúng giá đó', async () => {
+      const id = (await createPost({ ...validBody(), price: 777 }).expect(201))
+        .body.data.id as string;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ minPrice: 777, maxPrice: 777, limit: 50 })
+        .expect(200);
+
+      expect(res.body.data.map((p: { id: string }) => p.id)).toContain(id);
+      expect(
+        res.body.data.every((p: { price: number }) => p.price === 777),
+      ).toBe(true);
+    });
+
+    it('SQL: minPrice=0 vẫn ghép điều kiện, không tham số thì không có WHERE', () => {
+      const build = (q: Partial<QueryPostsDto>) =>
+        applyPostFilters(
+          dataSource.getRepository(Post).createQueryBuilder('post'),
+          q,
+        );
+
+      const [sql, params] = build({ minPrice: 0 }).getQueryAndParameters();
+      expect(sql).toContain('WHERE "post"."price" >= $1');
+      expect(params).toEqual([0]);
+
+      expect(build({}).getQueryAndParameters()[0]).not.toContain('WHERE');
+    });
+
+    it('tìm theo từ khoá: không phân biệt hoa thường, khớp giữa chuỗi', async () => {
+      const tag = `Kw${Date.now()}`;
+      const hit = (
+        await createPost({
+          ...validBody(),
+          title: `Ban phim ${tag} co`,
+        }).expect(201)
+      ).body.data;
+      const miss = (await createPost(validBody()).expect(201)).body.data;
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ q: tag.toLowerCase(), limit: 50 })
+        .expect(200);
+
+      const ids = res.body.data.map((p: { id: string }) => p.id);
+      expect(ids).toEqual([hit.id]);
+      expect(ids).not.toContain(miss.id);
+    });
+
+    it('từ khoá chứa % và _ được hiểu theo nghĩa đen', async () => {
+      const tag = `Pct${Date.now()}`;
+      const literal = (
+        await createPost({ ...validBody(), title: `${tag} giam 50%` }).expect(
+          201,
+        )
+      ).body.data;
+      await createPost({ ...validBody(), title: `${tag} giam 500` }).expect(
+        201,
+      );
+
+      const pct = await http()
+        .get('/v1/posts')
+        .query({ q: `${tag} giam 50%` })
+        .expect(200);
+      expect(pct.body.data.map((p: { id: string }) => p.id)).toEqual([
+        literal.id,
+      ]);
+
+      const underscore = await http()
+        .get('/v1/posts')
+        .query({ q: `${tag} giam 50_` })
+        .expect(200);
+      expect(underscore.body.data).toEqual([]);
+    });
+
+    it('từ khoá dài quá 100 ký tự: 400', async () => {
+      const res = await http()
+        .get('/v1/posts')
+        .query({ q: 'a'.repeat(101) })
+        .expect(400);
+      expect(res.body.message).toContain(
+        'q must be shorter than or equal to 100 characters',
+      );
+    });
+
+    it('SQL: từ khoá đi qua tham số, không nằm trong câu truy vấn', () => {
+      const qb = applyPostFilters(
+        dataSource.getRepository(Post).createQueryBuilder('post'),
+        { q: "x' OR 1=1 --" },
+      );
+      expect(qb.getQuery()).toContain('"post"."title" ILIKE :kw');
+      expect(qb.getQuery()).not.toContain('OR 1=1');
+      expect(qb.getParameters()).toMatchObject({ kw: "%x' OR 1=1 --%" });
+    });
+
+    it('sortBy=price&order=ASC: giá tăng dần', async () => {
+      await createPost({ ...validBody(), price: 900 }).expect(201);
+      await createPost({ ...validBody(), price: 100 }).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ sortBy: 'price', order: 'ASC', limit: 50 })
+        .expect(200);
+
+      const prices: number[] = res.body.data.map(
+        (p: { price: number }) => p.price,
+      );
+      expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    });
+
+    it('cùng giá: thứ tự ổn định theo id', async () => {
+      const price = 777_000 + Math.floor(Math.random() * 1000);
+      for (let i = 0; i < 3; i++) {
+        await createPost({ ...validBody(), price }).expect(201);
+      }
+
+      const get = (order: string) =>
+        http()
+          .get('/v1/posts')
+          .query({ sortBy: 'price', order, minPrice: price, maxPrice: price })
+          .expect(200);
+      const asc: string[] = (await get('ASC')).body.data.map(
+        (p: { id: string }) => p.id,
+      );
+      const desc: string[] = (await get('DESC')).body.data.map(
+        (p: { id: string }) => p.id,
+      );
+
+      expect(asc).toEqual([...asc].sort());
+      expect(desc).toEqual([...asc].reverse());
+    });
+
+    it.each([
+      [
+        'sortBy=sellerId',
+        { sortBy: 'sellerId' },
+        'sortBy must be one of the following values: createdAt, price',
+      ],
+      [
+        'order=random',
+        { order: 'random' },
+        'order must be one of the following values: ASC, DESC',
+      ],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toBe(message);
+    });
+
+    it('kèm người bán: chỉ id và displayName, không lộ email', async () => {
+      const created = (await createPost(validBody()).expect(201)).body.data;
+
+      const res = await http().get('/v1/posts').expect(200);
+      const item = res.body.data.find(
+        (p: { id: string }) => p.id === created.id,
+      );
+
+      expect(item.seller).toEqual({ id: userId, displayName: 'Seller' });
+    });
+
+    it('số truy vấn không tăng theo limit (không N+1)', async () => {
+      for (let i = 0; i < 5; i++) await createPost(validBody()).expect(201);
+      const countQueries = async (limit: number) => {
+        const spy = jest.spyOn(PostgresQueryRunner.prototype, 'query');
+        try {
+          await http().get('/v1/posts').query({ limit }).expect(200);
+          return spy.mock.calls.length;
+        } finally {
+          spy.mockRestore();
+        }
+      };
+
+      const small = await countQueries(1);
+      const large = await countQueries(5);
+
+      expect(large).toBe(small);
+      expect(large).toBeLessThanOrEqual(3);
+    });
+
+    it('page=3&limit=5: 5 tin, meta.page là 3', async () => {
+      for (let i = 0; i < 15; i++) await createPost(validBody()).expect(201);
+
+      const res = await http()
+        .get('/v1/posts')
+        .query({ page: 3, limit: 5 })
+        .expect(200);
+
+      expect(res.body.data).toHaveLength(5);
+      expect(res.body.meta).toMatchObject({ page: 3, limit: 5 });
+    });
+
+    it('trang 1 và trang 2 cùng tham số: không có tin nào trùng', async () => {
+      const price = 555_000;
+      for (let i = 0; i < 6; i++) {
+        await createPost({ ...validBody(), price }).expect(201);
+      }
+      const query = { sortBy: 'price', order: 'ASC', limit: 3 };
+
+      const page1 = await http()
+        .get('/v1/posts')
+        .query({ ...query, page: 1 })
+        .expect(200);
+      const page2 = await http()
+        .get('/v1/posts')
+        .query({ ...query, page: 2 })
+        .expect(200);
+
+      const ids1 = page1.body.data.map((p: { id: string }) => p.id);
+      const ids2 = page2.body.data.map((p: { id: string }) => p.id);
+      expect(ids1).toHaveLength(3);
+      expect(ids2).toHaveLength(3);
+      expect(ids1.filter((id: string) => ids2.includes(id))).toEqual([]);
+    });
+
+    it('không truyền limit: tối đa 20 tin', async () => {
+      for (let i = 0; i < 21; i++) await createPost(validBody()).expect(201);
+
+      const res = await http().get('/v1/posts').expect(200);
+      expect(res.body.data).toHaveLength(20);
+    });
+
+    it.each([
+      ['limit=51', { limit: 51 }, 'limit must not be greater than 50'],
+      ['limit=0', { limit: 0 }, 'limit must not be less than 1'],
+      ['page=0', { page: 0 }, 'page must not be less than 1'],
+      ['page=abc', { page: 'abc' }, 'page must be an integer number'],
+      ['page=10001', { page: 10001 }, 'page must not be greater than 10000'],
+      [
+        'page=99999999999999999999',
+        { page: '99999999999999999999' },
+        'page must not be greater than 10000',
+      ],
+      ['limit=1.5', { limit: 1.5 }, 'limit must be an integer number'],
+    ])('%s: 400', async (_label, query, message) => {
+      const res = await http().get('/v1/posts').query(query).expect(400);
+      expect(res.body.message).toContain(message);
+    });
+
+    it('tham số lạ: 400', async () => {
+      const res = await http().get('/v1/posts').query({ foo: 1 }).expect(400);
+      expect(res.body.message).toBe('property foo should not exist');
     });
   });
 

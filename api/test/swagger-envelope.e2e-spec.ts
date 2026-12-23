@@ -52,8 +52,31 @@ describe('Swagger envelope (e2e)', () => {
   const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
   const arrayOf = (name: string) => ({ type: 'array', items: ref(name) });
 
+  it('/v1/posts get 200: meta có thông tin trang', () => {
+    const integer = { type: 'integer' };
+    expect(
+      schemaOf('/v1/posts', 'get', '200')['application/json'].schema,
+    ).toEqual({
+      type: 'object',
+      required: ['data', 'meta'],
+      properties: {
+        data: arrayOf('PostListItemDto'),
+        meta: {
+          type: 'object',
+          required: ['requestedAt', 'page', 'limit', 'total', 'totalPages'],
+          properties: {
+            requestedAt: { type: 'string', format: 'date-time' },
+            page: integer,
+            limit: integer,
+            total: integer,
+            totalPages: integer,
+          },
+        },
+      },
+    });
+  });
+
   it.each([
-    ['/v1/posts', 'get', '200', arrayOf('PostResponseDto')],
     ['/v1/posts/{id}', 'get', '200', ref('PostResponseDto')],
     ['/v1/posts', 'post', '201', ref('PostResponseDto')],
     ['/v1/posts/{id}', 'patch', '200', ref('PostResponseDto')],

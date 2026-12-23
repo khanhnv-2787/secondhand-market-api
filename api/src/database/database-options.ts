@@ -30,5 +30,6 @@ export function createDatabaseOptions(
     entities: DATABASE_ENTITIES,
     migrations: ['dist/migrations/*.js'],
     synchronize: false,
+    logging: readEnv('DB_LOGGING') === 'true' ? ['query'] : false,
   };
 }

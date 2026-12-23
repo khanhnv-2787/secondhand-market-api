@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -13,6 +14,8 @@ import { Order } from '../orders/order.entity';
 import { PostStatus } from './post-status.enum';
 
 @Entity('posts')
+@Index('idx_posts_created_at_id', ['createdAt', 'id'])
+@Index('idx_posts_category_created_at_id', ['categoryId', 'createdAt', 'id'])
 export class Post {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -23,6 +26,7 @@ export class Post {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Index('idx_posts_price')
   @Column({ type: 'numeric', precision: 12, scale: 0 })
   price: string;
 
