@@ -39,12 +39,7 @@ export class PostsService {
       .take(limit)
       .getManyAndCount();
 
-    return new Paginated(items, {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    });
+    return Paginated.of(items, total, q);
   }
 
   async findOne(id: string): Promise<Post> {

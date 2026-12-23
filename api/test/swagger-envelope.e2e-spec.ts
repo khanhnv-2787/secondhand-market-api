@@ -52,15 +52,13 @@ describe('Swagger envelope (e2e)', () => {
   const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
   const arrayOf = (name: string) => ({ type: 'array', items: ref(name) });
 
-  it('/v1/posts get 200: meta có thông tin trang', () => {
+  const paginated = (item: string) => {
     const integer = { type: 'integer' };
-    expect(
-      schemaOf('/v1/posts', 'get', '200')['application/json'].schema,
-    ).toEqual({
+    return {
       type: 'object',
       required: ['data', 'meta'],
       properties: {
-        data: arrayOf('PostListItemDto'),
+        data: arrayOf(item),
         meta: {
           type: 'object',
           required: ['requestedAt', 'page', 'limit', 'total', 'totalPages'],
@@ -73,12 +71,28 @@ describe('Swagger envelope (e2e)', () => {
           },
         },
       },
-    });
+    };
+  };
+
+  it.each([
+    ['/v1/posts', 'PostListItemDto'],
+    ['/v1/orders', 'OrderResponseDto'],
+  ])('%s get 200: meta có thông tin trang', (path, item) => {
+    expect(schemaOf(path, 'get', '200')['application/json'].schema).toEqual(
+      paginated(item),
+    );
+  });
+
+  it('/v1/orders post: ghi đủ 201, 400, 401, 409', () => {
+    expect(
+      Object.keys(paths['/v1/orders'].post.responses as Schema).sort(),
+    ).toEqual(['201', '400', '401', '409']);
   });
 
   it.each([
     ['/v1/posts/{id}', 'get', '200', ref('PostResponseDto')],
     ['/v1/posts', 'post', '201', ref('PostResponseDto')],
+    ['/v1/orders', 'post', '201', ref('OrderResponseDto')],
     ['/v1/posts/{id}', 'patch', '200', ref('PostResponseDto')],
     ['/v1/categories', 'get', '200', arrayOf('CategoryResponseDto')],
   ])('%s %s %s: bọc trong { data, meta }', (path, method, status, data) => {

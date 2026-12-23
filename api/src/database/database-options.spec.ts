@@ -1,7 +1,7 @@
 import { createDatabaseOptions } from './database-options';
 
 describe('createDatabaseOptions', () => {
-  const optionsWith = (env: Record<string, string>) =>
+  const optionsWith = (env: Record<string, string | undefined>) =>
     createDatabaseOptions((key) => env[key]);
 
   it('DB_LOGGING=true: log câu truy vấn', () => {
