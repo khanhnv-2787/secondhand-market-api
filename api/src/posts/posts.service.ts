@@ -72,11 +72,17 @@ export class PostsService {
     this.assertNotSold(post);
     if (dto.categoryId) await this.assertCategoryExists(dto.categoryId);
 
-    if (dto.title !== undefined) post.title = dto.title;
-    if (dto.description !== undefined) post.description = dto.description;
-    if (dto.price !== undefined) post.price = String(dto.price);
-    if (dto.categoryId !== undefined) post.categoryId = dto.categoryId;
-    return this.posts.save(post);
+    // Chỉ ghi các cột có trong DTO: `post` là bản đọc từ trước, save() cả
+    // entity sẽ ghi đè status mà luồng đặt mua vừa đổi.
+    const changes: Partial<Post> = {};
+    if (dto.title !== undefined) changes.title = dto.title;
+    if (dto.description !== undefined) changes.description = dto.description;
+    if (dto.price !== undefined) changes.price = String(dto.price);
+    if (dto.categoryId !== undefined) changes.categoryId = dto.categoryId;
+    if (Object.keys(changes).length > 0) {
+      await this.posts.update({ id: post.id }, changes);
+    }
+    return this.findOne(post.id);
   }
 
   async remove(post: Post): Promise<void> {

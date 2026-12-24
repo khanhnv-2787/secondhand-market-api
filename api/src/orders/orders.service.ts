@@ -40,10 +40,11 @@ export class OrdersService {
         throw activeOrderExists();
       }
       if (idempotencyKey && isUniqueViolation(err, IDEMPOTENCY_INDEX)) {
-        return this.dataSource.manager.findOneByOrFail(Order, {
+        const existing = await this.dataSource.manager.findOneByOrFail(Order, {
           buyerId,
           idempotencyKey,
         });
+        return replayFor(existing, postId);
       }
       throw err;
     }
@@ -71,7 +72,7 @@ export class OrdersService {
           buyerId,
           idempotencyKey,
         });
-        if (existing) return existing;
+        if (existing) return replayFor(existing, postId);
       }
       if (post.sellerId === buyerId) {
         throw new AppError(
@@ -120,6 +121,18 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
     driverError.code === UNIQUE_VIOLATION &&
     driverError.constraint === constraint
   );
+}
+
+/** Cùng khoá chỉ được trả lại đơn cũ khi yêu cầu vẫn là cho đúng tin đó. */
+function replayFor(existing: Order, postId: string): Order {
+  if (existing.postId !== postId) {
+    throw new AppError(
+      ErrorCode.IDEMPOTENCY_KEY_REUSED,
+      'Idempotency-Key đã dùng cho một tin khác',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    );
+  }
+  return existing;
 }
 
 function activeOrderExists(): AppError {

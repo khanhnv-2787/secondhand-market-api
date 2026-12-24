@@ -83,10 +83,10 @@ describe('Swagger envelope (e2e)', () => {
     );
   });
 
-  it('/v1/orders post: ghi đủ 201, 400, 401, 409', () => {
+  it('/v1/orders post: ghi đủ 201, 400, 401, 409, 422', () => {
     expect(
       Object.keys(paths['/v1/orders'].post.responses as Schema).sort(),
-    ).toEqual(['201', '400', '401', '409']);
+    ).toEqual(['201', '400', '401', '409', '422']);
   });
 
   it.each([

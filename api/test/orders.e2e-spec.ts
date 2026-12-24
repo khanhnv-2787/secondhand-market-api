@@ -8,6 +8,7 @@ import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { Category } from './../src/categories/category.entity';
 import { Post } from './../src/posts/post.entity';
+import { PostsService } from './../src/posts/posts.service';
 
 const PASSWORD = 'matkhau123';
 const EMAIL_PREFIX = 'orders-e2e-';
@@ -126,6 +127,41 @@ describe('Orders (e2e)', () => {
       expect(await ordersOf(postId)).toEqual([
         { status: 'pending', amount: '1500000', buyer_id: buyerId },
       ]);
+    });
+
+    it('người bán sửa tin bằng bản đọc cũ đúng lúc có người đặt: tin vẫn reserved', async () => {
+      const postId = await createPost();
+      const postsService = app.get(PostsService);
+      const stalePost = await postsService.findOne(postId);
+      await placeOrder({ postId }).expect(201);
+
+      const updated = await postsService.update(stalePost, {
+        title: 'Xe dap da sua',
+      });
+
+      expect(updated).toMatchObject({
+        title: 'Xe dap da sua',
+        status: 'reserved',
+      });
+      expect(await postStatus(postId)).toBe('reserved');
+      expect(await ordersOf(postId)).toMatchObject([{ status: 'pending' }]);
+    });
+
+    it('sửa tin với body rỗng: 200, tin giữ nguyên', async () => {
+      const postId = await createPost(300000);
+
+      const res = await http()
+        .patch(`/v1/posts/${postId}`)
+        .set('Authorization', `Bearer ${sellerToken}`)
+        .send({})
+        .expect(200);
+
+      expect(res.body.data).toMatchObject({
+        id: postId,
+        title: 'Xe dap cu',
+        price: 300000,
+        status: 'available',
+      });
     });
 
     it('người bán đổi giá sau khi đặt: amount của đơn giữ nguyên', async () => {
@@ -350,6 +386,54 @@ describe('Orders (e2e)', () => {
         expect([a.status, b.status]).toEqual([201, 201]);
         expect(a.body.data.id).toBe(b.body.data.id);
         expect(await ordersOf(postId)).toHaveLength(1);
+      }
+    });
+
+    it('cùng khoá nhưng postId khác: 422 IDEMPOTENCY_KEY_REUSED, không tạo đơn cho tin mới', async () => {
+      const key = newKey();
+      const firstPostId = await createPost();
+      const otherPostId = await createPost();
+      await placeOrderWithKey(firstPostId, key).expect(201);
+
+      const res = await placeOrderWithKey(otherPostId, key).expect(422);
+
+      expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await ordersOf(otherPostId)).toEqual([]);
+      expect(await postStatus(otherPostId)).toBe('available');
+      expect(await ordersOf(firstPostId)).toHaveLength(1);
+    });
+
+    it('cùng khoá, postId khác, lọt bước kiểm trong transaction và CSDL chặn: vẫn 422', async () => {
+      const key = newKey();
+      const otherPostId = await createPost();
+      await placeOrderWithKey(await createPost(), key).expect(201);
+      const spy = jest
+        .spyOn(EntityManager.prototype, 'findOneBy')
+        .mockResolvedValueOnce(null);
+
+      try {
+        const res = await placeOrderWithKey(otherPostId, key).expect(422);
+        expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(await ordersOf(otherPostId)).toEqual([]);
+      expect(await postStatus(otherPostId)).toBe('available');
+    });
+
+    it('cùng khoá, hai tin khác nhau gửi đồng thời: đúng một 201, một 422', async () => {
+      for (let round = 0; round < 5; round++) {
+        const key = newKey();
+        const postIds = [await createPost(), await createPost()];
+
+        const results = await Promise.all(
+          postIds.map((postId) => placeOrderWithKey(postId, key)),
+        );
+
+        expect(results.map((r) => r.status).sort()).toEqual([201, 422]);
+        const orders = (await Promise.all(postIds.map(ordersOf))).flat();
+        expect(orders).toHaveLength(1);
       }
     });
 

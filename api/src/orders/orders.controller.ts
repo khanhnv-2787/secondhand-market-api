@@ -15,6 +15,7 @@ import {
   ApiUnauthorizedResponse,
   ApiOperation,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ApiEnvelopeResponse } from '../common/api-envelope-response.decorator';
@@ -57,7 +58,7 @@ export class OrdersController {
   @ApiHeader({
     name: IDEMPOTENCY_KEY_HEADER,
     required: false,
-    description: `Khoa duy nhat cho moi y dinh dat mua (1-${IDEMPOTENCY_KEY_MAX_LENGTH} ky tu). Gui lai cung khoa thi nhan lai dung don da tao.`,
+    description: `Khoa duy nhat cho moi y dinh dat mua (1-${IDEMPOTENCY_KEY_MAX_LENGTH} ky tu). Gui lai cung khoa va cung postId thi nhan lai dung don da tao; cung khoa nhung postId khac thi 422.`,
   })
   @ApiEnvelopeResponse(OrderResponseDto, { status: HttpStatus.CREATED })
   @ApiBadRequestResponse({
@@ -76,6 +77,14 @@ export class OrdersController {
     example: errorExample(
       ErrorCode.QT2_NOT_AVAILABLE,
       'Tin khong con o trang thai available (QT2)',
+      '/v1/orders',
+    ),
+  })
+  @ApiUnprocessableEntityResponse({
+    type: ErrorResponseDto,
+    example: errorExample(
+      ErrorCode.IDEMPOTENCY_KEY_REUSED,
+      'Idempotency-Key da dung cho mot tin khac',
       '/v1/orders',
     ),
   })
