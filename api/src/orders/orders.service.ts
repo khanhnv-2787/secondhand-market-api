@@ -6,7 +6,9 @@ import { Paginated } from '../common/paginated-result';
 import { PaginationQueryDto } from '../common/pagination-query.dto';
 import { Post } from '../posts/post.entity';
 import { PostStatus } from '../posts/post-status.enum';
+import { notOrderParty, orderNotFound } from './order-errors';
 import { Order } from './order.entity';
+import { OrderStatusHistory } from './order-status-history.entity';
 import { ACTIVE_ORDER_STATUSES, OrderStatus } from './order-status.enum';
 
 @Injectable()
@@ -26,6 +28,29 @@ export class OrdersService {
         take: q.limit,
       });
     return Paginated.of(items, total, q);
+  }
+
+  async findOneForParty(orderId: string, userId: string): Promise<Order> {
+    const order = await this.dataSource.getRepository(Order).findOne({
+      where: { id: orderId },
+      relations: { post: true },
+    });
+    if (!order) throw orderNotFound();
+    if (userId !== order.buyerId && userId !== order.post.sellerId) {
+      throw notOrderParty('Bạn không được xem đơn này');
+    }
+    return order;
+  }
+
+  async findHistoryForParty(
+    orderId: string,
+    userId: string,
+  ): Promise<OrderStatusHistory[]> {
+    await this.findOneForParty(orderId, userId);
+    return this.dataSource.getRepository(OrderStatusHistory).find({
+      where: { orderId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
   }
 
   async place(

@@ -3,6 +3,9 @@ import {
   Controller,
   Get,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseInterceptors,
@@ -31,13 +34,23 @@ import {
   IdempotencyKey,
 } from './idempotency-key.decorator';
 import { OrderResponseDto } from './dto/order-response.dto';
+import { OrderStatusHistoryResponseDto } from './dto/order-status-history-response.dto';
+import { OrderAction } from './order-transitions';
+import { OrderTransitionsService } from './order-transitions.service';
 import { OrdersService } from './orders.service';
+import {
+  ApiOrderPartyErrors,
+  ApiOrderTransition,
+} from './orders-swagger.decorators';
 
 @ApiTags('orders')
 @UseInterceptors(TransformInterceptor)
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly orderTransitions: OrderTransitionsService,
+  ) {}
 
   @Get()
   @ApiBearerAuth()
@@ -50,6 +63,37 @@ export class OrdersController {
   ): Promise<Paginated<OrderResponseDto>> {
     const orders = await this.ordersService.findMine(buyerId, query);
     return orders.map((order) => OrderResponseDto.fromEntity(order));
+  }
+
+  @Get(':id/history')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Lich su chuyen trang thai cua don, cu nhat truoc',
+  })
+  @ApiEnvelopeResponse(OrderStatusHistoryResponseDto, { isArray: true })
+  @ApiOrderPartyErrors()
+  async findHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<OrderStatusHistoryResponseDto[]> {
+    const rows = await this.ordersService.findHistoryForParty(id, userId);
+    return rows.map((row) => OrderStatusHistoryResponseDto.fromEntity(row));
+  }
+
+  @Get(':id')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Chi tiet don, chi nguoi mua va nguoi ban cua don xem duoc',
+  })
+  @ApiEnvelopeResponse(OrderResponseDto)
+  @ApiOrderPartyErrors()
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<OrderResponseDto> {
+    return OrderResponseDto.fromEntity(
+      await this.ordersService.findOneForParty(id, userId),
+    );
   }
 
   @Post()
@@ -95,6 +139,45 @@ export class OrdersController {
   ): Promise<OrderResponseDto> {
     return OrderResponseDto.fromEntity(
       await this.ordersService.place(dto.postId, buyerId, idempotencyKey),
+    );
+  }
+
+  @Patch(':id/confirm')
+  @ApiOrderTransition('Nguoi ban xac nhan don: pending -> confirmed')
+  confirm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<OrderResponseDto> {
+    return this.transition(id, userId, 'confirm');
+  }
+
+  @Patch(':id/complete')
+  @ApiOrderTransition(
+    'Nguoi mua nhan hang: confirmed -> completed, tin sang sold',
+  )
+  complete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<OrderResponseDto> {
+    return this.transition(id, userId, 'complete');
+  }
+
+  @Patch(':id/cancel')
+  @ApiOrderTransition('Huy don tu pending/confirmed, tin ve available')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<OrderResponseDto> {
+    return this.transition(id, userId, 'cancel');
+  }
+
+  private async transition(
+    id: string,
+    userId: string,
+    action: OrderAction,
+  ): Promise<OrderResponseDto> {
+    return OrderResponseDto.fromEntity(
+      await this.orderTransitions.transition(id, userId, action),
     );
   }
 }
