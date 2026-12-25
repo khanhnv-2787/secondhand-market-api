@@ -11,29 +11,13 @@ import {
   Min,
 } from 'class-validator';
 import { IsNotLessThanField } from '../../common/is-not-less-than-field.validator';
+import { PaginationQueryDto } from '../../common/pagination-query.dto';
 import { MAX_PRICE } from './create-post.dto';
 
 export const POST_SORT_FIELDS = ['createdAt', 'price'] as const;
 export const SORT_ORDERS = ['ASC', 'DESC'] as const;
-export const MAX_PAGE = 10_000;
 
-export class QueryPostsDto {
-  @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_PAGE)
-  page: number = 1;
-
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit: number = 20;
-
+export class QueryPostsDto extends PaginationQueryDto {
   @ApiPropertyOptional({ maxLength: 100, description: 'Tim trong tieu de' })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>

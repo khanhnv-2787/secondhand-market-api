@@ -216,7 +216,7 @@ describe('Quyền sở hữu tin đăng (e2e)', () => {
         .set('Authorization', `Bearer ${otherToken}`)
         .expect(200);
       await dataSource.query(
-        'INSERT INTO orders (buyer_id, post_id) VALUES ($1, $2)',
+        'INSERT INTO orders (buyer_id, post_id, amount) VALUES ($1, $2, 1)',
         [buyer.body.id, postId],
       );
 

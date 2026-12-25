@@ -4,3 +4,8 @@ export enum OrderStatus {
   Completed = 'completed',
   Cancelled = 'cancelled',
 }
+
+export const ACTIVE_ORDER_STATUSES = [
+  OrderStatus.Pending,
+  OrderStatus.Confirmed,
+];

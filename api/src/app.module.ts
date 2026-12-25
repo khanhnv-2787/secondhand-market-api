@@ -8,6 +8,7 @@ import { pricingConfigProviders } from './pricing-config.providers';
 import { CategoriesModule } from './categories/categories.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
+import { OrdersModule } from './orders/orders.module';
 import { PostsModule } from './posts/posts.module';
 import { UsersModule } from './users/users.module';
 import { validateEnv } from './config/validate-env';
@@ -31,6 +32,7 @@ import { DEFAULT_RATE_LIMIT } from './common/rate-limits';
     UsersModule,
     AuthModule,
     PostsModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService, ...pricingConfigProviders],
