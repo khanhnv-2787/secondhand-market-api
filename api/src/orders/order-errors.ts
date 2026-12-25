@@ -6,7 +6,7 @@ export function orderNotFound(): AppError {
   return new AppError(
     ErrorCode.ORDER_NOT_FOUND,
     'Không tìm thấy đơn mua',
-    HttpStatus.BAD_REQUEST,
+    HttpStatus.NOT_FOUND,
   );
 }
 

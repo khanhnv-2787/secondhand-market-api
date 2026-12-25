@@ -4,6 +4,7 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOperation,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -19,13 +20,14 @@ export function ApiOrderTransition(summary: string) {
     ApiEnvelopeResponse(OrderResponseDto),
     ApiBadRequestResponse({
       type: ErrorResponseDto,
-      description: 'id khong phai uuid hoac ORDER_NOT_FOUND',
+      description: 'id khong phai uuid',
     }),
     ApiUnauthorizedResponse({ type: ErrorResponseDto }),
     ApiForbiddenResponse({
       type: ErrorResponseDto,
       description: 'NOT_ORDER_PARTY: khong phai ben duoc lam hanh dong nay',
     }),
+    ApiOrderNotFound(),
     ApiConflictResponse({
       type: ErrorResponseDto,
       description: 'QT4_INVALID_TRANSITION',
@@ -42,7 +44,7 @@ export function ApiOrderPartyErrors() {
   return applyDecorators(
     ApiBadRequestResponse({
       type: ErrorResponseDto,
-      description: 'id khong phai uuid hoac ORDER_NOT_FOUND',
+      description: 'id khong phai uuid',
     }),
     ApiUnauthorizedResponse({ type: ErrorResponseDto }),
     ApiForbiddenResponse({
@@ -50,5 +52,17 @@ export function ApiOrderPartyErrors() {
       description:
         'NOT_ORDER_PARTY: khong phai nguoi mua hay nguoi ban cua don',
     }),
+    ApiOrderNotFound(),
   );
+}
+
+function ApiOrderNotFound() {
+  return ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    example: errorExample(
+      ErrorCode.ORDER_NOT_FOUND,
+      'Khong tim thay don mua',
+      '/v1/orders/3b9d6c1e-8f2a-4e5b-9c7d-0a1b2c3d4e5f',
+    ),
+  });
 }

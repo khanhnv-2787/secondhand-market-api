@@ -7,6 +7,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/configure-app';
 import { Category } from './../src/categories/category.entity';
+import { Order } from './../src/orders/order.entity';
 import { Post } from './../src/posts/post.entity';
 
 const PASSWORD = 'matkhau123';
@@ -439,6 +440,48 @@ describe('Order transitions (e2e)', () => {
       ]);
     });
 
+    it('cancel bắt đầu trước nhưng ghi sau confirm: lịch sử vẫn đúng thứ tự', async () => {
+      const { orderId } = await newOrder();
+      const findOneBy = EntityManager.prototype.findOneBy;
+      let entered!: () => void;
+      let release!: () => void;
+      const cancelEntered = new Promise<void>((r) => (entered = r));
+      const gate = new Promise<void>((r) => (release = r));
+      let held = false;
+      const spy = jest
+        .spyOn(EntityManager.prototype, 'findOneBy')
+        .mockImplementation(async function (
+          this: EntityManager,
+          ...args: unknown[]
+        ) {
+          if (args[0] === Order && !held) {
+            held = true;
+            entered();
+            await gate;
+          }
+          return (
+            findOneBy as (...a: unknown[]) => Promise<Order | null>
+          ).apply(this, args);
+        });
+
+      try {
+        const cancel = act(orderId, 'cancel').then((r) => r);
+        await cancelEntered;
+        await act(orderId, 'confirm').expect(200);
+        release();
+        expect((await cancel).status).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
+
+      const res = await getHistory(orderId, buyerToken).expect(200);
+      const rows = res.body.data as Record<string, unknown>[];
+      expect(rows.map((r) => [r.fromStatus, r.toStatus])).toEqual([
+        ['pending', 'confirmed'],
+        ['confirmed', 'cancelled'],
+      ]);
+    });
+
     it('đơn chưa chuyển trạng thái nào trả mảng rỗng', async () => {
       const { orderId } = await newOrder();
 
@@ -458,8 +501,8 @@ describe('Order transitions (e2e)', () => {
       expect(res.body.code).toBe('NOT_ORDER_PARTY');
     });
 
-    it('đơn không tồn tại trả 400 ORDER_NOT_FOUND', async () => {
-      const res = await getHistory(MISSING_ORDER_ID, buyerToken).expect(400);
+    it('đơn không tồn tại trả 404 ORDER_NOT_FOUND', async () => {
+      const res = await getHistory(MISSING_ORDER_ID, buyerToken).expect(404);
 
       expect(res.body.code).toBe('ORDER_NOT_FOUND');
     });
@@ -504,8 +547,8 @@ describe('Order transitions (e2e)', () => {
       expect(res.body.code).toBe('NOT_ORDER_PARTY');
     });
 
-    it('đơn không tồn tại trả 400 ORDER_NOT_FOUND', async () => {
-      const res = await getOrder(MISSING_ORDER_ID, buyerToken).expect(400);
+    it('đơn không tồn tại trả 404 ORDER_NOT_FOUND', async () => {
+      const res = await getOrder(MISSING_ORDER_ID, buyerToken).expect(404);
 
       expect(res.body.code).toBe('ORDER_NOT_FOUND');
     });
@@ -533,8 +576,8 @@ describe('Order transitions (e2e)', () => {
       expect(await orderStatus(orderId)).toBe('pending');
     });
 
-    it('đơn không tồn tại trả 400 ORDER_NOT_FOUND', async () => {
-      const res = await act(MISSING_ORDER_ID, 'confirm').expect(400);
+    it('đơn không tồn tại trả 404 ORDER_NOT_FOUND', async () => {
+      const res = await act(MISSING_ORDER_ID, 'confirm').expect(404);
 
       expect(res.body.code).toBe('ORDER_NOT_FOUND');
     });

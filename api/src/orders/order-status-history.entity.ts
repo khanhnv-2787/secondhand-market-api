@@ -47,6 +47,10 @@ export class OrderStatusHistory {
   @JoinColumn({ name: 'actor_id' })
   actor: User;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({
+    name: 'created_at',
+    type: 'timestamptz',
+    default: () => 'clock_timestamp()',
+  })
   createdAt: Date;
 }

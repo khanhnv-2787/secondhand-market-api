@@ -90,13 +90,13 @@ describe('Swagger envelope (e2e)', () => {
   });
 
   it.each(['confirm', 'complete', 'cancel'])(
-    '/v1/orders/{id}/%s patch: ghi đủ 200, 400, 401, 403, 409',
+    '/v1/orders/{id}/%s patch: ghi đủ 200, 400, 401, 403, 404, 409',
     (action) => {
       expect(
         Object.keys(
           paths[`/v1/orders/{id}/${action}`].patch.responses as Schema,
         ).sort(),
-      ).toEqual(['200', '400', '401', '403', '409']);
+      ).toEqual(['200', '400', '401', '403', '404', '409']);
       expect(
         schemaOf(`/v1/orders/{id}/${action}`, 'patch', '200')[
           'application/json'
@@ -106,13 +106,14 @@ describe('Swagger envelope (e2e)', () => {
   );
 
   it.each(['/v1/orders/{id}', '/v1/orders/{id}/history'])(
-    '%s get: ghi đủ 200, 400, 401, 403',
+    '%s get: ghi đủ 200, 400, 401, 403, 404',
     (path) => {
       expect(Object.keys(paths[path].get.responses as Schema).sort()).toEqual([
         '200',
         '400',
         '401',
         '403',
+        '404',
       ]);
     },
   );
