@@ -89,12 +89,48 @@ describe('Swagger envelope (e2e)', () => {
     ).toEqual(['201', '400', '401', '409', '422']);
   });
 
+  it.each(['confirm', 'complete', 'cancel'])(
+    '/v1/orders/{id}/%s patch: ghi đủ 200, 400, 401, 403, 404, 409',
+    (action) => {
+      expect(
+        Object.keys(
+          paths[`/v1/orders/{id}/${action}`].patch.responses as Schema,
+        ).sort(),
+      ).toEqual(['200', '400', '401', '403', '404', '409']);
+      expect(
+        schemaOf(`/v1/orders/{id}/${action}`, 'patch', '200')[
+          'application/json'
+        ].schema,
+      ).toEqual(envelope(ref('OrderResponseDto')));
+    },
+  );
+
+  it.each(['/v1/orders/{id}', '/v1/orders/{id}/history'])(
+    '%s get: ghi đủ 200, 400, 401, 403, 404',
+    (path) => {
+      expect(Object.keys(paths[path].get.responses as Schema).sort()).toEqual([
+        '200',
+        '400',
+        '401',
+        '403',
+        '404',
+      ]);
+    },
+  );
+
   it.each([
+    ['/v1/orders/{id}', 'get', '200', ref('OrderResponseDto')],
     ['/v1/posts/{id}', 'get', '200', ref('PostResponseDto')],
     ['/v1/posts', 'post', '201', ref('PostResponseDto')],
     ['/v1/orders', 'post', '201', ref('OrderResponseDto')],
     ['/v1/posts/{id}', 'patch', '200', ref('PostResponseDto')],
     ['/v1/categories', 'get', '200', arrayOf('CategoryResponseDto')],
+    [
+      '/v1/orders/{id}/history',
+      'get',
+      '200',
+      arrayOf('OrderStatusHistoryResponseDto'),
+    ],
   ])('%s %s %s: bọc trong { data, meta }', (path, method, status, data) => {
     expect(schemaOf(path, method, status)['application/json'].schema).toEqual(
       envelope(data),

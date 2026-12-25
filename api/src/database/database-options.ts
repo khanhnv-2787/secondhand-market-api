@@ -3,6 +3,7 @@ import { User } from '../users/user.entity';
 import { Category } from '../categories/category.entity';
 import { Post } from '../posts/post.entity';
 import { Order } from '../orders/order.entity';
+import { OrderStatusHistory } from '../orders/order-status-history.entity';
 import { Review } from '../reviews/review.entity';
 import { RefreshToken } from '../auth/refresh-token.entity';
 
@@ -11,6 +12,7 @@ export const DATABASE_ENTITIES = [
   Category,
   Post,
   Order,
+  OrderStatusHistory,
   Review,
   RefreshToken,
 ];
