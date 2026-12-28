@@ -26,6 +26,7 @@ export class OrderTransitionsService {
       if (!found) throw orderNotFound();
       const post = await manager.findOneOrFail(Post, {
         where: { id: found.postId },
+        withDeleted: true,
         lock: { mode: 'pessimistic_write' },
       });
       const order = await manager.findOneOrFail(Order, {

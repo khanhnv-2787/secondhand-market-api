@@ -34,6 +34,16 @@ export class User {
   })
   role: UserRole;
 
+  @Column({ type: 'numeric', precision: 2, scale: 1, default: 0 })
+  rating: string;
+
+  @Column({ name: 'review_count', type: 'int', default: 0 })
+  reviewCount: number;
+
+  @Exclude()
+  @Column({ name: 'locked_at', type: 'timestamptz', nullable: true })
+  lockedAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
