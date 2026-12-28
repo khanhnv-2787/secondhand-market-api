@@ -11,7 +11,8 @@ import { OrderStatus } from '../orders/order-status.enum';
 import { User } from '../users/user.entity';
 import { recomputeRating } from './reputation-score';
 import { CreateReviewDto } from './dto/create-review.dto';
-import { REVIEW_ORDER_UNIQUE, Review } from './review.entity';
+import { REVIEW_ORDER_UNIQUE } from './review-constraints';
+import { Review } from './review.entity';
 
 @Injectable()
 export class ReviewsService {

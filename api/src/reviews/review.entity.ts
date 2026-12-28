@@ -12,8 +12,7 @@ import {
 } from 'typeorm';
 import { User } from '../users/user.entity';
 import { Order } from '../orders/order.entity';
-
-export const REVIEW_ORDER_UNIQUE = 'uq_reviews_order';
+import { REVIEW_ORDER_UNIQUE } from './review-constraints';
 
 @Entity('reviews')
 @Check('CHK_reviews_rating_range', '"rating" BETWEEN 1 AND 5')
