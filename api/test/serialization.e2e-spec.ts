@@ -61,7 +61,7 @@ describe('Serialization (e2e)', () => {
     await app.close();
   });
 
-  it('trả entity: passwordHash bị loại, còn 5 trường', async () => {
+  it('trả entity: passwordHash bị loại, còn 7 trường', async () => {
     const res = await request(app.getHttpServer())
       .get(`/v1/test-serialization/entity/${userId}`)
       .expect(200);
@@ -72,6 +72,8 @@ describe('Serialization (e2e)', () => {
       'displayName',
       'email',
       'id',
+      'rating',
+      'reviewCount',
       'role',
     ]);
   });

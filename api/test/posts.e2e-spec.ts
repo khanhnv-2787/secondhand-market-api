@@ -316,7 +316,7 @@ describe('Posts (e2e)', () => {
       ).toBe(true);
     });
 
-    it('SQL: minPrice=0 vẫn ghép điều kiện, không tham số thì không có WHERE', () => {
+    it('SQL: minPrice=0 vẫn ghép điều kiện, không tham số thì chỉ còn lọc tin đã gỡ', () => {
       const build = (q: Partial<QueryPostsDto>) =>
         applyPostFilters(
           dataSource.getRepository(Post).createQueryBuilder('post'),
@@ -324,10 +324,12 @@ describe('Posts (e2e)', () => {
         );
 
       const [sql, params] = build({ minPrice: 0 }).getQueryAndParameters();
-      expect(sql).toContain('WHERE "post"."price" >= $1');
+      expect(sql).toContain('"post"."price" >= $1');
       expect(params).toEqual([0]);
 
-      expect(build({}).getQueryAndParameters()[0]).not.toContain('WHERE');
+      const [emptySql, emptyParams] = build({}).getQueryAndParameters();
+      expect(emptySql).toMatch(/WHERE "post"\."deleted_at" IS NULL$/);
+      expect(emptyParams).toEqual([]);
     });
 
     it('tìm theo từ khoá: không phân biệt hoa thường, khớp giữa chuỗi', async () => {

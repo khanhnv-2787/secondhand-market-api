@@ -55,6 +55,7 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
+    assertNotLocked(user);
     return this.issueTokens(user);
   }
 
@@ -68,6 +69,7 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
+    assertNotLocked(user);
     return this.issueTokens(user);
   }
 
@@ -85,6 +87,16 @@ export class AuthService {
       accessToken: await this.jwt.signAsync(payload),
       refreshToken: await this.refreshTokens.issue(user.id),
     };
+  }
+}
+
+function assertNotLocked(user: User): void {
+  if (user.lockedAt) {
+    throw new AppError(
+      ErrorCode.ACCOUNT_LOCKED,
+      'Tài khoản đã bị khoá',
+      HttpStatus.UNAUTHORIZED,
+    );
   }
 }
 

@@ -77,6 +77,7 @@ describe('Swagger envelope (e2e)', () => {
   it.each([
     ['/v1/posts', 'PostListItemDto'],
     ['/v1/orders', 'OrderResponseDto'],
+    ['/v1/reviews/user/{id}', 'ReviewResponseDto'],
   ])('%s get 200: meta có thông tin trang', (path, item) => {
     expect(schemaOf(path, 'get', '200')['application/json'].schema).toEqual(
       paginated(item),
@@ -87,6 +88,22 @@ describe('Swagger envelope (e2e)', () => {
     expect(
       Object.keys(paths['/v1/orders'].post.responses as Schema).sort(),
     ).toEqual(['201', '400', '401', '409', '422']);
+  });
+
+  it.each([
+    ['/v1/admin/posts/{id}', 'delete', ['204', '400', '401', '403', '404']],
+    ['/v1/admin/users/{id}/lock', 'patch', ['200', '400', '401', '403', '404']],
+    ['/v1/admin/posts/{id}', 'get', ['200', '400', '401', '403', '404']],
+  ])('%s %s: có bearer và ghi 403', (path, method, statuses) => {
+    const op = paths[path][method] as Schema;
+    expect(Object.keys(op.responses as Schema).sort()).toEqual(statuses);
+    expect(op.security).toEqual([{ bearer: [] }]);
+  });
+
+  it('/v1/reviews post: ghi đủ 201, 400, 401, 403, 404, 409', () => {
+    expect(
+      Object.keys(paths['/v1/reviews'].post.responses as Schema).sort(),
+    ).toEqual(['201', '400', '401', '403', '404', '409']);
   });
 
   it.each(['confirm', 'complete', 'cancel'])(
@@ -123,6 +140,8 @@ describe('Swagger envelope (e2e)', () => {
     ['/v1/posts/{id}', 'get', '200', ref('PostResponseDto')],
     ['/v1/posts', 'post', '201', ref('PostResponseDto')],
     ['/v1/orders', 'post', '201', ref('OrderResponseDto')],
+    ['/v1/reviews', 'post', '201', ref('ReviewResponseDto')],
+    ['/v1/admin/users/{id}/lock', 'patch', '200', ref('LockedUserResponseDto')],
     ['/v1/posts/{id}', 'patch', '200', ref('PostResponseDto')],
     ['/v1/categories', 'get', '200', arrayOf('CategoryResponseDto')],
     [

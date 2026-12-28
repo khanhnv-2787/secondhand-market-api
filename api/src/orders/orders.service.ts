@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { DataSource, In, QueryFailedError } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { AppError } from '../common/app-error';
 import { ErrorCode } from '../common/error-codes';
+import { isUniqueViolation } from '../common/is-unique-violation';
 import { Paginated } from '../common/paginated-result';
 import { PaginationQueryDto } from '../common/pagination-query.dto';
 import { Post } from '../posts/post.entity';
@@ -34,6 +35,7 @@ export class OrdersService {
     const order = await this.dataSource.getRepository(Order).findOne({
       where: { id: orderId },
       relations: { post: true },
+      withDeleted: true,
     });
     if (!order) throw orderNotFound();
     if (userId !== order.buyerId && userId !== order.post.sellerId) {
@@ -135,18 +137,8 @@ export class OrdersService {
   }
 }
 
-const UNIQUE_VIOLATION = '23505';
 const ACTIVE_ORDER_INDEX = 'uq_orders_active_post';
 const IDEMPOTENCY_INDEX = 'uq_orders_buyer_idempotency_key';
-
-function isUniqueViolation(err: unknown, constraint: string): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const driverError = err.driverError as { code?: string; constraint?: string };
-  return (
-    driverError.code === UNIQUE_VIOLATION &&
-    driverError.constraint === constraint
-  );
-}
 
 /** Cùng khoá chỉ được trả lại đơn cũ khi yêu cầu vẫn là cho đúng tin đó. */
 function replayFor(existing: Order, postId: string): Order {
